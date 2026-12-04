@@ -17,6 +17,7 @@
 @if(auth()->user()->hasAdminPermission('policies','create'))
                     <a href="{{route('policies.create')}}" class="btn btn-sm btn-info">Create <i
                             class="mdi mdi-arrow-right align-middle"></i></a>
+@endif
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -42,7 +43,6 @@
                                                     class="btn btn-sm btn-soft-primary">
                                                     <i class="mdi mdi-file-document-outline"></i> View Document
                                                 </a>
-@endif
                                             @else
                                                 <span class="text-muted">No Document</span>
                                             @endif

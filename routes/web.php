@@ -1213,6 +1213,37 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/delete/{id}', [ProductController::class, 'destroy'])->name('products.delete');
         Route::get('/get-ajax', [ProductController::class, 'getProductsAjax'])->name('products.getAjax');
     });
+
+    // ─── Inventory > City (tenant DB) ───
+    Route::group(['prefix' => '/inventory/cities'], function () {
+        Route::get('/', [\App\Http\Controllers\CityController::class, 'index'])->name('cities.index');
+        Route::get('/create', [\App\Http\Controllers\CityController::class, 'create'])->name('cities.create');
+        Route::post('/store', [\App\Http\Controllers\CityController::class, 'store'])->name('cities.store');
+        Route::get('/edit/{id}', [\App\Http\Controllers\CityController::class, 'edit'])->name('cities.edit');
+        Route::post('/update/{id}', [\App\Http\Controllers\CityController::class, 'update'])->name('cities.update');
+        Route::get('/delete/{id}', [\App\Http\Controllers\CityController::class, 'delete'])->name('cities.delete');
+    });
+
+    // ─── Inventory > Uniform (tenant DB) ───
+    Route::group(['prefix' => '/inventory/uniforms'], function () {
+        Route::get('/', [\App\Http\Controllers\UniformController::class, 'index'])->name('uniforms.index');
+        Route::get('/create', [\App\Http\Controllers\UniformController::class, 'create'])->name('uniforms.create');
+        Route::post('/store', [\App\Http\Controllers\UniformController::class, 'store'])->name('uniforms.store');
+        Route::get('/edit/{id}', [\App\Http\Controllers\UniformController::class, 'edit'])->name('uniforms.edit');
+        Route::post('/update/{id}', [\App\Http\Controllers\UniformController::class, 'update'])->name('uniforms.update');
+        Route::get('/delete/{id}', [\App\Http\Controllers\UniformController::class, 'delete'])->name('uniforms.delete');
+    });
+
+    // ─── Inventory > Uniform Assignments (tenant DB; deducts uniform stock) ───
+    Route::group(['prefix' => '/inventory/assignments'], function () {
+        Route::get('/', [\App\Http\Controllers\UniformAssignmentController::class, 'index'])->name('uniform-assignments.index');
+        Route::get('/create', [\App\Http\Controllers\UniformAssignmentController::class, 'create'])->name('uniform-assignments.create');
+        Route::post('/store', [\App\Http\Controllers\UniformAssignmentController::class, 'store'])->name('uniform-assignments.store');
+        Route::get('/show/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'show'])->name('uniform-assignments.show');
+        Route::get('/edit/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'edit'])->name('uniform-assignments.edit');
+        Route::post('/update/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'update'])->name('uniform-assignments.update');
+        Route::get('/delete/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'delete'])->name('uniform-assignments.delete');
+    });
 });
 
 Route::middleware('auth')->group(function () {
