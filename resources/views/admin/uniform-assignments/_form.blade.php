@@ -10,6 +10,18 @@
     $itemsStart = old('items', $initialItems->all());
 @endphp
 
+<style>
+    /* read-only (auto-filled) fields: slightly different shade so they look locked */
+    .field-locked,
+    .field-locked:focus {
+        background-color: #e8ecf4 !important;
+        color: #5b6478 !important;
+        border-style: dashed;
+        cursor: not-allowed;
+        box-shadow: none !important;
+    }
+</style>
+
 <form action="{{ $isEdit ? route('uniform-assignments.update', $assignment->id) : route('uniform-assignments.store') }}" method="POST" id="assignmentForm">
     @csrf
 
@@ -106,8 +118,7 @@
     <div class="row">
         <div class="col-md-6 mb-3">
             <label class="form-label">Issued by</label>
-            <input type="text" name="issued_by" class="form-control" value="{{ $val('issued_by', auth()->user()->name ?? '') }}" placeholder="Manager name">
-            @error('issued_by') <span class="text-danger">{{ $message }}</span> @enderror
+            <input type="text" class="form-control field-locked" value="{{ ($isEdit && $assignment->issued_by) ? $assignment->issued_by : (auth()->user()->name ?? '') }}" readonly tabindex="-1" title="Automatically set to the logged-in user">
         </div>
         <div class="col-md-6 mb-3">
             <label class="form-label">Expected return date</label>
@@ -181,7 +192,7 @@
                     '<input type="number" min="1" name="items[' + i + '][quantity]" class="form-control item-qty" value="' + esc(data.quantity || 1) + '" required>' +
                     '<small class="text-muted item-hint"></small></div>' +
                 '<div class="col-md-4 mb-2"><label class="form-label">Size / Asset ID</label>' +
-                    '<input type="text" name="items[' + i + '][size_asset_id]" class="form-control item-size" value="' + esc(data.size_asset_id || '') + '" placeholder="Size / ID"></div>' +
+                    '<input type="text" class="form-control item-size field-locked" value="" placeholder="Auto from item" readonly tabindex="-1" title="Comes from the selected item"></div>' +
                 '<div class="col-md-4 mb-2"><label class="form-label">Condition</label>' +
                     '<select name="items[' + i + '][condition]" class="form-select">' + conds + '</select></div>' +
             '</div>';
@@ -201,10 +212,11 @@
                 qty.max = available;
                 hint.textContent = 'Available: ' + available;
                 if (parseInt(qty.value || '0', 10) > available) qty.value = Math.max(available, 1);
-                if (fromUser && !size.value && opt.dataset.size) size.value = opt.dataset.size;
+                size.value = opt.dataset.size || '';
             } else {
                 qty.removeAttribute('max');
                 hint.textContent = '';
+                size.value = '';
             }
         }
         $(select).on('change', () => refresh(true));

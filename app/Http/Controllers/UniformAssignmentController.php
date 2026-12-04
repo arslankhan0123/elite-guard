@@ -141,7 +141,6 @@ class UniformAssignmentController extends Controller
             'responsible_user_id'          => ['nullable', 'exists:users,id'],
             'city_id'                      => ['required', 'exists:cities,id'],
             'assignment_date'              => ['required', 'date'],
-            'issued_by'                    => ['nullable', 'string', 'max:255'],
             'expected_return_date'         => ['nullable', 'date', 'after_or_equal:assignment_date'],
             'remarks'                      => ['nullable', 'string', 'max:2000'],
             'require_acknowledgment'       => ['nullable', 'boolean'],
@@ -149,7 +148,6 @@ class UniformAssignmentController extends Controller
             'items'                        => ['required', 'array', 'min:1'],
             'items.*.uniform_stock_id'     => ['required', 'exists:uniform_stocks,id'],
             'items.*.quantity'             => ['required', 'integer', 'min:1', 'max:1000000'],
-            'items.*.size_asset_id'        => ['nullable', 'string', 'max:100'],
             'items.*.condition'            => ['required', Rule::in(self::CONDITIONS)],
         ], [
             'items.required'                    => 'Add at least one item to assign.',
@@ -167,7 +165,6 @@ class UniformAssignmentController extends Controller
                 'responsible_user_id'    => $isEmployee ? null : ($validated['responsible_user_id'] ?? null),
                 'city_id'                => $validated['city_id'],
                 'assignment_date'        => $validated['assignment_date'],
-                'issued_by'              => $validated['issued_by'] ?? null,
                 'expected_return_date'   => $validated['expected_return_date'] ?? null,
                 'remarks'                => $validated['remarks'] ?? null,
                 'require_acknowledgment' => $request->boolean('require_acknowledgment'),
@@ -185,9 +182,12 @@ class UniformAssignmentController extends Controller
                 $assignment->load('items');
                 $this->restoreStock($assignment);
                 $assignment->items()->delete();
-                $assignment->update($data['assignment']);
+                $assignment->update($data['assignment'] + [
+                    'issued_by' => $assignment->issued_by ?: auth()->user()->name,
+                ]);
             } else {
                 $assignment = UniformAssignment::create($data['assignment'] + [
+                    'issued_by'  => auth()->user()->name, // always the logged-in user
                     'status'     => 'assigned',
                     'created_by' => auth()->id(),
                 ]);
@@ -226,7 +226,7 @@ class UniformAssignmentController extends Controller
                     'uniform_name'     => $stock->uniform->name,
                     'color'            => $stock->color,
                     'size'             => $stock->size,
-                    'size_asset_id'    => $row['size_asset_id'] ?? null,
+                    'size_asset_id'    => $stock->size, // always taken from the selected item
                     'quantity'         => (int) $row['quantity'],
                     'condition'        => $row['condition'],
                 ]);
