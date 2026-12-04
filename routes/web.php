@@ -86,17 +86,104 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             : \Carbon\Carbon::now($tz);
         $selectedDateStr = $selectedDate->toDateString();
 
+        // ─── Shared helpers (same tag rules as System Reports) ───
+        // Shift window: an overnight shift runs from (date + start) to (date+1 + end).
+        $shiftWindow = function ($shift, $startDateStr, $isOvernight) {
+            if (! $shift->start_time || ! $shift->end_time) {
+                return [null, null];
+            }
+            $ws = \Carbon\Carbon::parse($startDateStr . ' ' . $shift->start_time);
+            $endDay = $isOvernight
+                ? \Carbon\Carbon::parse($startDateStr)->addDay()->toDateString()
+                : $startDateStr;
+            return [$ws, \Carbon\Carbon::parse($endDay . ' ' . $shift->end_time)];
+        };
+        $rowStartAt = function ($row) {
+            if (! $row->date) {
+                return null;
+            }
+            $d = \Carbon\Carbon::parse($row->date)->toDateString();
+            return \Carbon\Carbon::parse($d . ' ' . ($row->start_time ?: '00:00:00'));
+        };
+        // A tour belongs to a shift only if it STARTS inside the shift's window.
+        $inWindow = function ($row, $ws, $we) use ($rowStartAt) {
+            if (! $ws || ! $we || ! $row->start_time) {
+                return true;
+            }
+            $at = $rowStartAt($row);
+            return $at && $at->gte($ws) && $at->lt($we);
+        };
+        // One tour row. $requiredIds = tags selected on the site tour (null => all site tags).
+        $buildTour = function ($row, $requiredIds = null) {
+            $siteTags = $row->site?->nfcTags ?? collect();
+            $required = (is_array($requiredIds) && count($requiredIds) > 0)
+                ? $siteTags->filter(fn ($t) => in_array($t->id, $requiredIds))
+                : $siteTags;
+            $requiredList = $required->pluck('id')->all();
+            $totalTags    = count($requiredList);
+            $scannedTags  = $row->scans
+                ? $row->scans->pluck('nfc_tag_id')->unique()->filter(fn ($id) => in_array($id, $requiredList))->count()
+                : 0;
+            $tp = $totalTags > 0 ? round(($scannedTags / $totalTags) * 100) : 0;
+            if ($totalTags === 0)               { $ts = 'No Tags'; }
+            elseif ($scannedTags === 0)         { $ts = 'Not Started'; }
+            elseif ($scannedTags >= $totalTags) { $ts = 'Completed'; }
+            else                                { $ts = 'In Progress'; }
+            $time = ($row->start_time && $row->end_time)
+                ? \Carbon\Carbon::parse($row->start_time)->format('g:i A') . ' - ' . \Carbon\Carbon::parse($row->end_time)->format('g:i A')
+                : '';
+            return [
+                'site_name'    => $row->site?->name ?? 'N/A',
+                'time'         => $time,
+                'date'         => $row->date ? \Carbon\Carbon::parse($row->date)->format('d M') : '',
+                'total_tags'   => $totalTags,
+                'scanned_tags' => $scannedTags,
+                'percent'      => $tp,
+                'status'       => $ts,
+            ];
+        };
+        // Shift summary counted in TOURS: completed tours / total tours.
+        $summarize = function ($tours) {
+            $total   = $tours->count();
+            $done    = $tours->where('status', 'Completed')->count();
+            $started = $tours->filter(fn ($t) => $t['scanned_tags'] > 0)->count();
+            $percent = $total > 0 ? round(($done / $total) * 100) : 0;
+            if ($total === 0)          { $status = 'No Items'; }
+            elseif ($done >= $total)   { $status = 'Completed'; }
+            elseif ($started === 0)    { $status = 'Not Started'; }
+            else                       { $status = 'In Progress'; }
+            return [$done, $total, $percent, $status];
+        };
+
+        $prevDateStr = \Carbon\Carbon::parse($selectedDateStr)->subDay()->toDateString();
+        // Overnight = end time on/before start time (shift crosses midnight)
+        $isOvernightShift = function ($shift) {
+            return $shift->start_time && $shift->end_time
+                && \Carbon\Carbon::parse($shift->end_time)->lessThanOrEqualTo(\Carbon\Carbon::parse($shift->start_time));
+        };
+        // Shifts of the selected day + overnight shifts that started the day before
+        // (they are still running / finished this morning, so they show with their FULL tours).
+        $keepShift = function ($shift) use ($selectedDateStr, $isOvernightShift) {
+            $d = \Carbon\Carbon::parse($shift->date)->toDateString();
+            return $d === $selectedDateStr || $isOvernightShift($shift);
+        };
+
         $dailyShiftTours = collect();
         try {
             $dailyShifts = \App\Models\Shift::with(['site', 'schedule.user'])
-                ->where('date', $selectedDateStr)
+                ->whereIn('date', [$prevDateStr, $selectedDateStr])
                 ->where('type', 'site')
                 ->whereNotNull('site_id')
-                ->get();
+                ->get()
+                ->filter($keepShift)
+                ->sortBy(fn ($sh) => \Carbon\Carbon::parse($sh->date)->toDateString() . ' ' . $sh->start_time)
+                ->values();
 
             foreach ($dailyShifts as $shift) {
                 $user = $shift->schedule?->user;
                 $site = $shift->site;
+                $shiftDate = \Carbon\Carbon::parse($shift->date)->toDateString();   // day the shift STARTS
+                $carriedOver = $shiftDate !== $selectedDateStr;                          // started yesterday
 
                 // Overnight shift? (end time is on/earlier than start time => crosses midnight)
                 $isOvernight = false;
@@ -105,56 +192,35 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
                         ->lessThanOrEqualTo(\Carbon\Carbon::parse($shift->start_time));
                 }
 
-                // Tour items of an overnight shift carry the next calendar date after
-                // midnight, so count across both days; a day-wise shift uses just its date.
-                $itemDates = [$selectedDateStr];
+                // Overnight shift: tours after midnight carry the next calendar date, so fetch
+                // both days, then keep only tours that START inside this shift's window
+                // (e.g. 7 PM today -> 7 AM tomorrow). Otherwise last night's tours (12 AM-7 AM
+                // today) and tomorrow's day tours leak into this shift.
+                $itemDates = [$shiftDate];
                 if ($isOvernight) {
-                    $itemDates[] = \Carbon\Carbon::parse($selectedDateStr)->addDay()->toDateString();
+                    $itemDates[] = \Carbon\Carbon::parse($shiftDate)->addDay()->toDateString();
                 }
+                [$winStart, $winEnd] = $shiftWindow($shift, $shiftDate, $isOvernight);
 
-                // Tour-wise: each SiteTourItem is a tour (a visit slot at the site).
-                $items = \App\Models\SiteTourItem::with(['site.nfcTags', 'scans'])
+                $items = \App\Models\SiteTourItem::with(['site.nfcTags', 'scans', 'siteTour'])
                     ->where('site_id', $shift->site_id)
                     ->whereIn('date', $itemDates)
-                    ->when($user, fn($q) => $q->where('user_id', $user->id))
-                    ->orderBy('date')->orderBy('start_time')
-                    ->get();
+                    ->get()
+                    ->filter(fn ($it) => $inWindow($it, $winStart, $winEnd))
+                    ->values();
 
-                $tours = $items->map(function ($it) {
-                    $totalTags   = $it->site?->nfcTags?->count() ?? 0;
-                    $scannedTags = $it->scans ? $it->scans->pluck('nfc_tag_id')->unique()->count() : 0;
-                    $tp = $totalTags > 0 ? round(($scannedTags / $totalTags) * 100) : ($scannedTags > 0 ? 100 : 0);
-                    if ($totalTags === 0 && $scannedTags === 0) { $ts = 'No Tags'; }
-                    elseif ($scannedTags === 0) { $ts = 'Not Started'; }
-                    elseif ($totalTags > 0 && $scannedTags >= $totalTags) { $ts = 'Completed'; }
-                    else { $ts = 'In Progress'; }
-                    $time = ($it->start_time && $it->end_time)
-                        ? \Carbon\Carbon::parse($it->start_time)->format('g:i A') . ' - ' . \Carbon\Carbon::parse($it->end_time)->format('g:i A')
-                        : '';
-                    return [
-                        'site_name'    => $it->site?->name ?? 'N/A',
-                        'time'         => $time,
-                        'date'         => \Carbon\Carbon::parse($it->date)->format('d M'),
-                        'total_tags'   => $totalTags,
-                        'scanned_tags' => $scannedTags,
-                        'percent'      => $tp,
-                        'status'       => $ts,
-                    ];
-                })->values();
-
-                $totalItems   = $items->count();
-                $scannedItems = $items->filter(fn($it) => $it->scans->isNotEmpty())->count();
-                $percent      = $totalItems > 0 ? round(($scannedItems / $totalItems) * 100) : 0;
-
-                if ($totalItems === 0) {
-                    $status = 'No Items';
-                } elseif ($scannedItems === 0) {
-                    $status = 'Not Started';
-                } elseif ($scannedItems >= $totalItems) {
-                    $status = 'Completed';
-                } else {
-                    $status = 'In Progress';
+                // Prefer the assigned guard's tours; if none are tied to that guard, keep the site's.
+                if ($user) {
+                    $mine = $items->where('user_id', $user->id)->values();
+                    if ($mine->isNotEmpty()) {
+                        $items = $mine;
+                    }
                 }
+                $items = $items->sortBy(fn ($it) => optional($rowStartAt($it))->timestamp ?? 0)->values();
+
+                // Tags required = tags chosen on the site tour (same as System Reports).
+                $tours = $items->map(fn ($it) => $buildTour($it, $it->siteTour?->tags))->values();
+                [$scannedItems, $totalItems, $percent, $status] = $summarize($tours);
 
                 $timeRange = 'N/A';
                 if ($shift->start_time && $shift->end_time) {
@@ -170,7 +236,9 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
                     'guard_name'   => $user?->name ?? 'Unassigned',
                     'time_range'   => $timeRange,
                     'is_overnight' => $isOvernight,
-                    'end_date'     => $isOvernight ? \Carbon\Carbon::parse($selectedDateStr)->addDay()->format('d M') : null,
+                    'carried_over' => $carriedOver,
+                    'start_date'   => \Carbon\Carbon::parse($shiftDate)->format('d M'),
+                    'end_date'     => $isOvernight ? \Carbon\Carbon::parse($shiftDate)->addDay()->format('d M') : null,
                     'scanned'      => $scannedItems,
                     'total'        => $totalItems,
                     'percent'      => $percent,
@@ -193,34 +261,50 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             // of each tour's own date - so overnight tours that rolled over to the next
             // day are still counted under the shift's start date.
             $runsheetShifts = \App\Models\Shift::with(['schedule.user', 'site'])
-                ->where('date', $selectedDateStr)
+                ->whereIn('date', [$prevDateStr, $selectedDateStr])
                 ->where(function ($q) {
                     $q->where('type', 'runsheet')->orWhereNotNull('weekly_run_sheet_id');
                 })
-                ->get();
+                ->get()
+                ->filter($keepShift)
+                ->sortBy(fn ($sh) => \Carbon\Carbon::parse($sh->date)->toDateString() . ' ' . $sh->start_time)
+                ->values();
 
             foreach ($runsheetShifts as $shift) {
+                $shiftDate   = \Carbon\Carbon::parse($shift->date)->toDateString();
+                $carriedOver = $shiftDate !== $selectedDateStr;
                 $rows = \App\Models\RunSheet::with(['scans', 'site.nfcTags', 'user'])
                     ->where('shift_id', $shift->id)
-                    ->orderByRaw('CAST(sequence AS UNSIGNED) ASC')
-                    ->orderBy('start_time', 'asc')
                     ->get();
+
+                // Fallback for runsheet tours not linked by shift_id: guard + shift window
+                if ($rows->isEmpty() && $shift->schedule?->user_id) {
+                    $rsDates = [$shiftDate, \Carbon\Carbon::parse($shiftDate)->addDay()->toDateString()];
+                    [$rsWs, $rsWe] = $shiftWindow($shift, $shiftDate, $isOvernightShift($shift));
+                    $rows = \App\Models\RunSheet::with(['scans', 'site.nfcTags', 'user'])
+                        ->where('user_id', $shift->schedule->user_id)
+                        ->whereNull('shift_id')
+                        ->whereIn('date', $rsDates)
+                        ->get()
+                        ->filter(fn ($r) => $inWindow($r, $rsWs, $rsWe))
+                        ->values();
+                }
+
+                // Chronological order across both days of an overnight shift
+                $rows = $rows->sort(function ($a, $b) use ($rowStartAt) {
+                    $c = (optional($rowStartAt($a))->timestamp ?? 0) <=> (optional($rowStartAt($b))->timestamp ?? 0);
+                    return $c !== 0 ? $c : ((int) $a->sequence) <=> ((int) $b->sequence);
+                })->values();
 
                 $user = $shift->schedule?->user ?? $rows->first()?->user;
 
-                $rsTotal   = $rows->count();
-                $rsScanned = $rows->filter(fn ($r) => $r->scans->isNotEmpty())->count();
-                $rsPercent = $rsTotal > 0 ? round(($rsScanned / $rsTotal) * 100) : 0;
-
-                if ($rsTotal === 0) {
-                    $rsStatus = 'No Items';
-                } elseif ($rsScanned === 0) {
-                    $rsStatus = 'Not Started';
-                } elseif ($rsScanned >= $rsTotal) {
-                    $rsStatus = 'Completed';
-                } else {
-                    $rsStatus = 'In Progress';
-                }
+                // Each run_sheet row is a tour; completed = every site tag scanned
+                $rsTours = $rows->map(function ($r) use ($buildTour) {
+                    $t = $buildTour($r);
+                    $t['sequence'] = $r->sequence;
+                    return $t;
+                })->values();
+                [$rsScanned, $rsTotal, $rsPercent, $rsStatus] = $summarize($rsTours);
 
                 // Overnight: shift end on/before start, or its tours span two dates
                 $dateSpan = $rows->map(fn ($r) => \Carbon\Carbon::parse($r->date)->toDateString())->unique();
@@ -249,30 +333,6 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
 
                 $rsName = $rows->first()?->run_sheet_name ?: ($shift->shift_name ?: 'Runsheet');
 
-                // Tour-wise: each run_sheet row is a tour (one site/checkpoint-set to patrol)
-                $rsTours = $rows->map(function ($r) {
-                    $totalTags   = $r->site?->nfcTags?->count() ?? 0;
-                    $scannedTags = $r->scans ? $r->scans->pluck('nfc_tag_id')->unique()->count() : 0;
-                    $tp = $totalTags > 0 ? round(($scannedTags / $totalTags) * 100) : ($scannedTags > 0 ? 100 : 0);
-                    if ($totalTags === 0 && $scannedTags === 0) { $ts = 'No Tags'; }
-                    elseif ($scannedTags === 0) { $ts = 'Not Started'; }
-                    elseif ($totalTags > 0 && $scannedTags >= $totalTags) { $ts = 'Completed'; }
-                    else { $ts = 'In Progress'; }
-                    $time = ($r->start_time && $r->end_time)
-                        ? \Carbon\Carbon::parse($r->start_time)->format('g:i A') . ' - ' . \Carbon\Carbon::parse($r->end_time)->format('g:i A')
-                        : '';
-                    return [
-                        'site_name'    => $r->site?->name ?? 'N/A',
-                        'time'         => $time,
-                        'date'         => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M') : '',
-                        'sequence'     => $r->sequence,
-                        'total_tags'   => $totalTags,
-                        'scanned_tags' => $scannedTags,
-                        'percent'      => $tp,
-                        'status'       => $ts,
-                    ];
-                })->values();
-
                 $dailyShiftRunsheets->push([
                     'shift_id'     => $shift->id,
                     'shift_name'   => $rsName,
@@ -283,8 +343,10 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
                     'end_date'     => $isOvernightRs
                         ? ($dateSpan->count() > 1
                             ? \Carbon\Carbon::parse($rows->map(fn ($r) => \Carbon\Carbon::parse($r->date))->max())->format('d M')
-                            : \Carbon\Carbon::parse($selectedDateStr)->addDay()->format('d M'))
+                            : \Carbon\Carbon::parse($shiftDate)->addDay()->format('d M'))
                         : null,
+                    'carried_over' => $carriedOver,
+                    'start_date'   => \Carbon\Carbon::parse($shiftDate)->format('d M'),
                     'scanned'      => $rsScanned,
                     'total'        => $rsTotal,
                     'percent'      => $rsPercent,
