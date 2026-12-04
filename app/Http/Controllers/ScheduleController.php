@@ -31,12 +31,25 @@ class ScheduleController extends Controller
 
         // Find the start of the week (Monday)
         $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY);
+
+        // Permission: previous / next weeks (SuperAdmin always allowed)
+        $authUser = auth()->user();
+        $currentWeekStart = Carbon::now()->startOfWeek(Carbon::MONDAY)->startOfDay();
+        if ($weekStart->lt($currentWeekStart) && ! $authUser->hasAdminPermission('schedule-previous', 'list')) {
+            return redirect()->route('schedules.index')->with('error', 'You do not have permission to view previous weeks.');
+        }
+        if ($weekStart->gt($currentWeekStart) && ! $authUser->hasAdminPermission('schedule-next', 'list')) {
+            return redirect()->route('schedules.index')->with('error', 'You do not have permission to view next weeks.');
+        }
+
         $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
 
-        $userId = $request->input('user_id');
-        $shiftType = $request->input('shift_type'); // 'all', 'site', 'runsheet'
-        $siteId = $request->input('site_id');
-        $runsheetId = $request->input('runsheet_id');
+        // Permission: filters (ignored when the admin is not allowed to filter)
+        $canFilter = $authUser->hasAdminPermission('schedule-filters', 'list');
+        $userId = $canFilter ? $request->input('user_id') : null;
+        $shiftType = $canFilter ? $request->input('shift_type') : null; // 'all', 'site', 'runsheet'
+        $siteId = $canFilter ? $request->input('site_id') : null;
+        $runsheetId = $canFilter ? $request->input('runsheet_id') : null;
 
         // Fetch schedules for this week
         $query = Schedule::with(['user.employee', 'shifts.site.company', 'shifts.weeklyRunSheet'])
@@ -345,7 +358,14 @@ class ScheduleController extends Controller
     public function getAjaxSchedule(Request $request, $user_id)
     {
         $date = $request->input('date') ? Carbon::parse($request->input('date')) : Carbon::now();
-        $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+        $weekStartDate = $date->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+
+        // Previous weeks' data needs the "Previous Weeks" permission
+        if ($weekStartDate->lt(Carbon::now()->startOfWeek(Carbon::MONDAY)->startOfDay())
+            && ! auth()->user()->hasAdminPermission('schedule-previous', 'list')) {
+            return response()->json(['message' => 'You do not have permission to view previous weeks.'], 403);
+        }
+        $weekStart = $weekStartDate->format('Y-m-d');
 
         $schedule = Schedule::with('shifts')->where('user_id', $user_id)
             ->where('week_start_date', $weekStart)

@@ -23,6 +23,7 @@ use App\Http\Controllers\NoticeBoardController;
 use App\Http\Controllers\PostEscController;
 use App\Http\Controllers\WeeklyRunSheetController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\TaxController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CustomerController;
@@ -1172,6 +1173,20 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/send-email/{id}', [InvoiceController::class, 'sendEmail'])->name('invoices.sendEmail');
         Route::get('/sites-by-company/{company_id}', [InvoiceController::class, 'getSitesByCompany'])->name('invoices.sitesByCompany');
         Route::get('/next-number', [InvoiceController::class, 'getNextInvoiceNumber'])->name('invoices.nextNumber');
+    });
+
+    Route::group(['prefix' => '/quotations'], function () {
+        Route::get('/', [QuotationController::class, 'index'])->name('quotations.index');
+        Route::get('/create', [QuotationController::class, 'create'])->name('quotations.create');
+        Route::post('/store', [QuotationController::class, 'store'])->name('quotations.store');
+        Route::get('/show/{id}', [QuotationController::class, 'show'])->name('quotations.show');
+        Route::get('/edit/{id}', [QuotationController::class, 'edit'])->name('quotations.edit');
+        Route::post('/update/{id}', [QuotationController::class, 'update'])->name('quotations.update');
+        Route::get('/delete/{id}', [QuotationController::class, 'destroy'])->name('quotations.delete');
+        Route::get('/download-pdf/{id}', [QuotationController::class, 'downloadPdf'])->name('quotations.downloadPdf');
+        Route::get('/send-email/{id}', [QuotationController::class, 'sendEmail'])->name('quotations.sendEmail');
+        Route::get('/sites-by-company/{company_id}', [QuotationController::class, 'getSitesByCompany'])->name('quotations.sitesByCompany');
+        Route::get('/next-number', [QuotationController::class, 'getNextQuotationNumber'])->name('quotations.nextNumber');
     });
 
     Route::group(['prefix' => '/customers'], function () {
