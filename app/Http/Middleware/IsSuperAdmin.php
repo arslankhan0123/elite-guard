@@ -63,6 +63,8 @@ class IsSuperAdmin
             str_starts_with($routeName, 'products.') => 'products',
             str_starts_with($routeName, 'taxes.') => 'taxes',
             str_starts_with($routeName, 'customers.') => 'customers',
+            str_starts_with($routeName, 'cities.') => 'cities',
+            str_starts_with($routeName, 'uniforms.') => 'uniforms',
             default => null,
         };
 

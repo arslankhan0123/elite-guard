@@ -449,6 +449,29 @@
                         </li>
                         @endif
 
+                        @if(Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list'))
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-inventory" role="button"
+                                data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="icon nav-icon" data-feather="package"></i>
+                                <span data-key="t-inventory">Inventory</span>
+                                <div class="arrow-down"></div>
+                            </a>
+                            <div class="dropdown-menu" aria-labelledby="topnav-inventory">
+                                @if(Auth::user()->hasAdminPermission('cities', 'list'))
+                                <a href="{{ route('cities.index') }}" class="dropdown-item" data-key="t-cities">
+                                    <i class="icon nav-icon" data-feather="map-pin" style="width:16px; height:16px;"></i> City
+                                </a>
+                                @endif
+                                @if(Auth::user()->hasAdminPermission('uniforms', 'list'))
+                                <a href="{{ route('uniforms.index') }}" class="dropdown-item" data-key="t-uniform">
+                                    <i class="icon nav-icon" data-feather="shopping-bag" style="width:16px; height:16px;"></i> Uniform
+                                </a>
+                                @endif
+                            </div>
+                        </li>
+                        @endif
+
 
 
 

@@ -42,5 +42,7 @@ return [
         'products'   => 'Products & Services',
         'taxes'      => 'Taxes',
         'customers'  => 'Customers',
+        'cities'     => 'Inventory: City',
+        'uniforms'   => 'Inventory: Uniform',
     ],
 ];
