@@ -7,6 +7,7 @@ return [
         'schedule-previous' => ['list'],
         'schedule-next'     => ['list'],
         'schedule-filters'  => ['list'],
+        'inventory'         => ['list'],
     ],
     'modules' => [
         'dashboard' => 'Dashboard',
@@ -42,6 +43,7 @@ return [
         'products'   => 'Products & Services',
         'taxes'      => 'Taxes',
         'customers'  => 'Customers',
+        'inventory'  => 'Inventory (Menu Dropdown - show/hide whole Inventory menu)',
         'cities'     => 'Inventory: City',
         'uniforms'   => 'Inventory: Uniform',
     ],

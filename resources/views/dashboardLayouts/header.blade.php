@@ -449,7 +449,7 @@
                         </li>
                         @endif
 
-                        @if(Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list'))
+                        @if(Auth::user()->hasAdminPermission('inventory', 'list') && (Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list')))
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-inventory" role="button"
                                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
