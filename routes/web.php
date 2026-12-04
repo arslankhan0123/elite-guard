@@ -1233,6 +1233,17 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::post('/update/{id}', [\App\Http\Controllers\UniformController::class, 'update'])->name('uniforms.update');
         Route::get('/delete/{id}', [\App\Http\Controllers\UniformController::class, 'delete'])->name('uniforms.delete');
     });
+
+    // ─── Inventory > Uniform Assignments (tenant DB; deducts uniform stock) ───
+    Route::group(['prefix' => '/inventory/assignments'], function () {
+        Route::get('/', [\App\Http\Controllers\UniformAssignmentController::class, 'index'])->name('uniform-assignments.index');
+        Route::get('/create', [\App\Http\Controllers\UniformAssignmentController::class, 'create'])->name('uniform-assignments.create');
+        Route::post('/store', [\App\Http\Controllers\UniformAssignmentController::class, 'store'])->name('uniform-assignments.store');
+        Route::get('/show/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'show'])->name('uniform-assignments.show');
+        Route::get('/edit/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'edit'])->name('uniform-assignments.edit');
+        Route::post('/update/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'update'])->name('uniform-assignments.update');
+        Route::get('/delete/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'delete'])->name('uniform-assignments.delete');
+    });
 });
 
 Route::middleware('auth')->group(function () {

@@ -46,5 +46,6 @@ return [
         'inventory'  => 'Inventory (Menu Dropdown - show/hide whole Inventory menu)',
         'cities'     => 'Inventory: City',
         'uniforms'   => 'Inventory: Uniform',
+        'uniform-assignments' => 'Inventory: Uniform Assignments',
     ],
 ];

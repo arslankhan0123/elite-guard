@@ -51,8 +51,28 @@ class UniformController extends Controller
 
         DB::transaction(function () use ($uniform, $data) {
             $uniform->update($data['uniform']);
-            $uniform->stocks()->delete();
-            $uniform->stocks()->createMany($data['stocks']);
+
+            // Update rows in place (matched by colour + size) so stock ids stay the same;
+            // uniform assignments keep pointing at the right stock row.
+            $existing = $uniform->stocks()->get()->keyBy(
+                fn ($s) => mb_strtolower((string) $s->color) . '|' . mb_strtolower((string) $s->size)
+            );
+            $keepIds = [];
+
+            foreach ($data['stocks'] as $row) {
+                $key = mb_strtolower((string) $row['color']) . '|' . mb_strtolower((string) $row['size']);
+
+                if ($existing->has($key)) {
+                    $stock = $existing->get($key);
+                    $stock->update($row);
+                } else {
+                    $stock = $uniform->stocks()->create($row);
+                }
+
+                $keepIds[] = $stock->id;
+            }
+
+            $uniform->stocks()->whereNotIn('id', $keepIds)->delete();
         });
 
         return redirect()->route('uniforms.index')->with('success', 'Uniform updated successfully.');

@@ -449,7 +449,7 @@
                         </li>
                         @endif
 
-                        @if(Auth::user()->hasAdminPermission('inventory', 'list') && (Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list')))
+                        @if(Auth::user()->hasAdminPermission('inventory', 'list') && (Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list') || Auth::user()->hasAdminPermission('uniform-assignments', 'list')))
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-inventory" role="button"
                                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -466,6 +466,11 @@
                                 @if(Auth::user()->hasAdminPermission('uniforms', 'list'))
                                 <a href="{{ route('uniforms.index') }}" class="dropdown-item" data-key="t-uniform">
                                     <i class="icon nav-icon" data-feather="shopping-bag" style="width:16px; height:16px;"></i> Uniform
+                                </a>
+                                @endif
+                                @if(Auth::user()->hasAdminPermission('uniform-assignments', 'list'))
+                                <a href="{{ route('uniform-assignments.index') }}" class="dropdown-item" data-key="t-uniform-assignments">
+                                    <i class="icon nav-icon" data-feather="user-check" style="width:16px; height:16px;"></i> Assignments
                                 </a>
                                 @endif
                             </div>
