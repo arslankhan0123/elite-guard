@@ -28,6 +28,11 @@
                         <tr>
                             <td class="fw-semibold">{{ $moduleLabel }}</td>
                             @foreach(config('admin_permissions.actions') as $action => $actionLabel)
+                                @php $onlyActions = config("admin_permissions.module_actions.$module"); @endphp
+                                @if($onlyActions && ! in_array($action, $onlyActions, true))
+                                    <td class="text-center text-muted">&mdash;</td>
+                                    @continue
+                                @endif
                                 <td class="text-center">
                                     <input class="form-check-input admin-permission-checkbox" type="checkbox"
                                         name="permissions[{{ $module }}][{{ $action }}]" value="1"

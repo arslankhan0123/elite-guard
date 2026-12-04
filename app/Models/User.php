@@ -88,7 +88,7 @@ class User extends Authenticatable implements JWTSubject
             'orientations' => 'orientations.index', 'pay-slips' => 'pay-slips.index',
             'tax-docs' => 'tax-docs.index', 'numbers' => 'numbers.index',
             'notice-board' => 'notice-board.index', 'post-esc' => 'post-esc.index',
-            'dispatches' => 'dispatches.index', 'invoices' => 'invoices.index',
+            'dispatches' => 'dispatches.index', 'invoices' => 'invoices.index', 'quotations' => 'quotations.index',
             'products' => 'products.index', 'taxes' => 'taxes.index', 'customers' => 'customers.index',
             'profile' => 'profile.edit',
         ];

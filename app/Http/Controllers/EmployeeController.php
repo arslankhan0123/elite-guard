@@ -409,9 +409,10 @@ class EmployeeController extends Controller
 
         return collect(config('admin_permissions.modules'))
             ->mapWithKeys(function ($label, $module) use ($submitted) {
+                $only = config("admin_permissions.module_actions.$module");
                 $actions = collect(config('admin_permissions.actions'))
                     ->mapWithKeys(fn ($actionLabel, $action) => [
-                        $action => isset($submitted[$module][$action]),
+                        $action => (! $only || in_array($action, $only, true)) && isset($submitted[$module][$action]),
                     ])->all();
                 return [$module => $actions];
             })->all();

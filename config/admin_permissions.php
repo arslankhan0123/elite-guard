@@ -2,6 +2,12 @@
 
 return [
     'actions' => ['list' => 'Listing', 'view' => 'View Details', 'create' => 'Create', 'update' => 'Update', 'delete' => 'Delete'],
+    // Single-switch modules: only the listed actions are shown / saved (checkbox sits under "Listing").
+    'module_actions' => [
+        'schedule-previous' => ['list'],
+        'schedule-next'     => ['list'],
+        'schedule-filters'  => ['list'],
+    ],
     'modules' => [
         'dashboard' => 'Dashboard',
         'companies' => 'Company',
@@ -10,6 +16,9 @@ return [
         'daily-tours' => 'Daily Tours',
         'nfc' => 'NFC Tags',
         'schedules' => 'Schedules',
+        'schedule-previous' => 'Schedules: Previous Weeks (past data / Previous button)',
+        'schedule-next' => 'Schedules: Next Weeks (Next button)',
+        'schedule-filters' => 'Schedules: Filters (Employee / Type / Selection)',
         'open-shifts' => 'Open Shifts',
         'availabilities' => 'Availability',
         'time-clocks' => 'Time Clock',
@@ -29,6 +38,7 @@ return [
         'post-esc' => 'Post & ESC',
         'dispatches' => 'Dispatch Tasks',
         'invoices'   => 'Invoices',
+        'quotations' => 'Quotations',
         'products'   => 'Products & Services',
         'taxes'      => 'Taxes',
         'customers'  => 'Customers',

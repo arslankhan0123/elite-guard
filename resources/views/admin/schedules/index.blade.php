@@ -99,6 +99,10 @@
         ]);
     @endphp
 
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>
+    @endif
+
     <div class="row">
         <div class="col-12">
             <!-- Week Navigation Header & Filters -->
@@ -126,22 +130,27 @@
                                     Weekly Total: {{ round($weeklyTotalHours, 1) }}h
                                 </span>
                             </div>
+                            @if(Auth::user()->hasAdminPermission('schedule-previous', 'list'))
                             <a href="{{ route('schedules.index', array_merge(['date' => $weekStart->copy()->subWeek()->format('Y-m-d')], $queryParams)) }}"
                                 class="btn btn-outline-secondary rounded-pill px-3">
                                 <i data-feather="chevron-left" class="me-1" style="width: 16px;"></i> Previous
                             </a>
+                            @endif
                             <a href="{{ route('schedules.index', array_merge(['date' => Carbon\Carbon::now()->startOfWeek()->format('Y-m-d')], $queryParams)) }}"
                                 class="btn btn-light rounded-pill px-3">
                                 Current Week
                             </a>
+                            @if(Auth::user()->hasAdminPermission('schedule-next', 'list'))
                             <a href="{{ route('schedules.index', array_merge(['date' => $weekStart->copy()->addWeek()->format('Y-m-d')], $queryParams)) }}"
                                 class="btn btn-outline-secondary rounded-pill px-3">
                                 Next <i data-feather="chevron-right" class="ms-1" style="width: 16px;"></i>
                             </a>
+                            @endif
                         </div>
                     </div>
 
                     <!-- Filter Controls Bar -->
+                    @if(Auth::user()->hasAdminPermission('schedule-filters', 'list'))
                     <div class="border-top pt-3 mt-3">
                         <form action="{{ route('schedules.index') }}" method="GET" id="scheduleFilterForm">
                             <input type="hidden" name="date" value="{{ $weekStart->format('Y-m-d') }}">
@@ -218,6 +227,7 @@
                             </div>
                         </form>
                     </div>
+                    @endif
                 </div>
             </div>
 

@@ -66,13 +66,17 @@
             $rc  = $ringColor($sh['percent'] ?? 0);
             $overnight = !empty($sh['is_overnight'])
                 ? '<span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-0 ms-1" style="font-size:0.65rem;">Overnight</span>' : '';
-            $ends = !empty($sh['is_overnight']) ? ' · <span class="text-info">ends '.e($sh['end_date']).'</span>' : '';
+            $ends = !empty($sh['is_overnight']) ? ' · <span class="text-info">'.e($sh['start_date'] ?? '').' &rarr; '.e($sh['end_date']).'</span>' : '';
+            if (!empty($sh['carried_over'])) {
+                $overnight .= '<span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-0 ms-1" style="font-size:0.65rem;">Started '.e($sh['start_date']).'</span>';
+            }
 
             $html .= '<details class="border rounded-3 mb-2" open>';
             $html .= '<summary class="d-flex align-items-center justify-content-between gap-2 px-3 py-2" style="cursor:pointer;list-style:none;">';
             $html .= '<div class="flex-grow-1">';
             $html .= '<div class="fw-semibold text-dark">'.e($sh['shift_name']).' <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0" style="font-size:0.65rem;">'.e($typeLabel).'</span>'.$overnight.'</div>';
             $html .= '<div class="text-muted" style="font-size:0.78rem;"><i data-feather="user" style="width:12px;height:12px;"></i> '.e($sh['guard_name']).' · <i data-feather="clock" style="width:12px;height:12px;"></i> '.e($sh['time_range']).$ends.'</div>';
+            $html .= '<div class="mt-1" style="font-size:0.74rem;"><span class="fw-semibold text-dark">'.$sh['scanned'].'</span> of <span class="fw-semibold text-dark">'.$sh['total'].'</span> tours completed</div>';
             $html .= '</div>';
             $html .= '<div class="d-flex align-items-center gap-2">';
             $html .= '<div style="width:46px;height:46px;border-radius:50%;background:conic-gradient('.$rc.' '.$deg.'deg,#e9ecef '.$deg.'deg);display:inline-flex;align-items:center;justify-content:center;">'
