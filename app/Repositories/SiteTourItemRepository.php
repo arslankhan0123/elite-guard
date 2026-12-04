@@ -2,9 +2,13 @@
 
 namespace App\Repositories;
 
+use App\Models\ReportDailyShiftForm;
+use App\Models\ReportDailyShiftFormPatrolEntry;
+use App\Models\Shift;
 use App\Models\SiteTourItem;
 use App\Models\SiteTourItemScan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class SiteTourItemRepository
@@ -202,6 +206,11 @@ class SiteTourItemRepository
                 ]);
             }
 
+            // Only when the app sends a summary: feed the guard's Daily Shift Report (summary + patrol time slot)
+            if ($request->filled('summary')) {
+                $this->syncDailyShiftReport($siteTourItem, $user, $request->input('summary'));
+            }
+
             return $scanRecord;
         });
 
@@ -212,5 +221,49 @@ class SiteTourItemRepository
             'message' => 'NFC tag scanned and saved successfully',
             'data' => $scan
         ];
+    }
+
+    /**
+     * Create / update the Daily Shift Report form of this user + shift and add a new
+     * patrol entry (tour point time range + the guard's summary) for this scan.
+     *
+     *  - one ReportDailyShiftForm per user + shift (updated on later scans, never duplicated)
+     *  - a NEW patrol entry on every scan (time range and summary differ each time)
+     *  - weather_conditions is left untouched (null on create)
+     */
+    private function syncDailyShiftReport(SiteTourItem $item, $user, ?string $summary): void
+    {
+        $item->loadMissing('siteTour');
+
+        // site_tour_item -> site_tour_id -> site_tour -> shift_id -> shift
+        $shiftId = $item->siteTour?->shift_id;
+        $shift   = $shiftId ? Shift::with('site.company')->find($shiftId) : null;
+
+        if (! $shift) {
+            Log::warning('[ScanSummary] No shift found for site_tour_item ' . $item->id . ', daily shift report skipped.');
+            return;
+        }
+
+        $site        = $shift->site;
+        $companyName = $site?->company?->name;
+        $shiftTime   = implode(' - ', array_filter([$shift->start_time, $shift->end_time]));
+
+        $form = ReportDailyShiftForm::updateOrCreate(
+            ['user_id' => $user->id, 'shift_id' => $shift->id],
+            [
+                'security_company' => $companyName ?? '',
+                'client'           => $companyName ?? '',
+                'security_guard'   => $user->name,
+                'date'             => $shift->date,
+                'shift_time'       => $shiftTime,
+                'location'         => $site?->address ?: ($site?->name ?? ''),
+            ]
+        );
+
+        ReportDailyShiftFormPatrolEntry::create([
+            'report_daily_shift_form_id' => $form->id,
+            'time_range' => implode(' - ', array_filter([$item->start_time, $item->end_time])) ?: null,
+            'summary'    => $summary,
+        ]);
     }
 }
