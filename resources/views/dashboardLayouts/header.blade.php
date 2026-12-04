@@ -450,7 +450,7 @@
                         @endif
 
                         @if(Auth::user()->hasAdminPermission('inventory', 'list') && (Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list') || Auth::user()->hasAdminPermission('uniform-assignments', 'list')))
-                        <li class="nav-item dropdown">
+                        <!-- <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-inventory" role="button"
                                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                 <i class="icon nav-icon" data-feather="package"></i>
@@ -474,7 +474,7 @@
                                 </a>
                                 @endif
                             </div>
-                        </li>
+                        </li> -->
                         @endif
 
 
