@@ -71,6 +71,15 @@
         padding: 4px 10px;
         border-radius: 6px;
     }
+    .status-badge-waiting {
+        background-color: #fef3c7;
+        color: #d97706;
+        font-weight: 600;
+        font-size: 0.75rem;
+        padding: 4px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
     .status-badge-draft {
         background-color: #f3f4f6;
         color: #6b7280;
@@ -117,31 +126,45 @@
             </div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-primary">{{ formatStatAmount($totalInvoicesSum) }}</div>
                             <div class="stat-label text-primary">Total Invoices</div>
                             <div class="stat-count">{{ $totalInvoicesCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
+                        <div class="stat-card">
+                            <div class="stat-value text-info">{{ formatStatAmount($activeSum) }}</div>
+                            <div class="stat-label text-info">Active / Pending</div>
+                            <div class="stat-count">{{ $activeCount }}</div>
+                        </div>
+                    </div>
+                    <div class="col-xl-2 col-md-4 col-sm-6">
+                        <div class="stat-card">
+                            <div class="stat-value text-warning">{{ formatStatAmount($waitingSum) }}</div>
+                            <div class="stat-label text-warning">Waiting For PO</div>
+                            <div class="stat-count">{{ $waitingCount }}</div>
+                        </div>
+                    </div>
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-danger">{{ formatStatAmount($totalOverdueSum) }}</div>
-                            <div class="stat-label text-danger">Total Overdue</div>
+                            <div class="stat-label text-danger">Overdue</div>
                             <div class="stat-count">{{ $totalOverdueCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
-                            <div class="stat-value text-warning">{{ formatStatAmount($paidSum) }}</div>
-                            <div class="stat-label text-warning">Paid</div>
+                            <div class="stat-value text-success">{{ formatStatAmount($paidSum) }}</div>
+                            <div class="stat-label text-success">Paid</div>
                             <div class="stat-count">{{ $paidCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-secondary">{{ formatStatAmount($draftSum) }}</div>
-                            <div class="stat-label text-secondary">Draft Invoices</div>
+                            <div class="stat-label text-secondary">Draft</div>
                             <div class="stat-count">{{ $draftCount }}</div>
                         </div>
                     </div>
@@ -198,6 +221,7 @@
                                 <th>Amount Due</th>
                                 <th>Due Date</th>
                                 <th>Status</th>
+                                <th>Last Email</th>
                                 <th width="80">Actions</th>
                             </tr>
                         </thead>
@@ -228,8 +252,21 @@
                                         <span class="status-badge-draft">Draft</span>
                                     @elseif($st === 'overdue')
                                         <span class="status-badge-overdue">Overdue</span>
+                                    @elseif($st === 'waiting_for_po')
+                                        <span class="status-badge-waiting">Waiting For PO</span>
                                     @else
                                         <span class="status-badge-active">Active</span>
+                                    @endif
+                                </td>
+                                <td data-order="{{ $invoice->last_emailed_at?->timestamp ?? 0 }}">
+                                    @if($invoice->last_emailed_at)
+                                        <span class="text-success fw-semibold"><i class="mdi mdi-email-check-outline me-1"></i>Sent</span>
+                                        <div class="small">{{ $invoice->last_emailed_at->format('M d, Y h:i A') }}</div>
+                                        @if($invoice->last_emailed_to)
+                                            <div class="small text-muted">{{ $invoice->last_emailed_to }}</div>
+                                        @endif
+                                    @else
+                                        <span class="badge bg-light text-muted border"><i class="mdi mdi-email-off-outline me-1"></i>Not sent</span>
                                     @endif
                                 </td>
                                 <td>
@@ -249,6 +286,14 @@
                                                 <i data-feather="mail" style="width: 14px; height: 14px;"></i>
                                             </button>
                                         </a>
+                                        @endif
+                                        @if(Auth::user()->hasAdminPermission('invoices', 'create'))
+                                        <form method="POST" action="{{ route('invoices.duplicateCreate', $invoice->id) }}" class="d-inline me-2" onsubmit="return confirm('Create a duplicate of invoice {{ $invoice->invoice_number }}?')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-warning d-flex align-items-center justify-content-center" style="width: 1.875rem; height: 1.875rem; padding: 0; border-radius: 7px;" data-bs-toggle="tooltip" title="Duplicate Invoice">
+                                                <i data-feather="copy" style="width: 14px; height: 14px; color:#fff;"></i>
+                                            </button>
+                                        </form>
                                         @endif
                                         @if(Auth::user()->hasAdminPermission('invoices', 'update'))
                                         <a class="text-decoration-none me-2 text-dark ml-1" href="{{ route('invoices.edit', $invoice->id) }}" data-bs-toggle="tooltip" title="Edit Invoice">
@@ -280,7 +325,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="9" class="text-center py-4 text-muted">
+                                <td colspan="10" class="text-center py-4 text-muted">
                                     <i class="fa fa-file-invoice fa-2x mb-2 d-block text-secondary"></i>
                                     No invoices found. <a href="{{ route('invoices.create') }}">Create your first invoice</a>.
                                 </td>

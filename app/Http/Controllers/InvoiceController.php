@@ -68,6 +68,12 @@ class InvoiceController extends Controller
         $draftCount = Invoice::where('status', 'draft')->count();
         $draftSum = Invoice::where('status', 'draft')->sum('total');
 
+        $activeCount = Invoice::where('status', 'active')->count();
+        $activeSum = Invoice::where('status', 'active')->sum('amount_due');
+
+        $waitingCount = Invoice::where('status', 'waiting_for_po')->count();
+        $waitingSum = Invoice::where('status', 'waiting_for_po')->sum('amount_due');
+
         return view('admin.invoices.index', compact(
             'invoices',
             'totalInvoicesCount',
@@ -77,7 +83,11 @@ class InvoiceController extends Controller
             'paidCount',
             'paidSum',
             'draftCount',
-            'draftSum'
+            'draftSum',
+            'activeCount',
+            'activeSum',
+            'waitingCount',
+            'waitingSum'
         ));
     }
 
@@ -427,6 +437,56 @@ class InvoiceController extends Controller
         } catch (\Exception $e) {
             logger()->error('Failed to send invoice email: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Failed to send email to ' . $recipientEmail . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Create an independent copy of an invoice (new number, new dates, own copies of the items).
+     */
+    public function duplicate($id)
+    {
+        $source = Invoice::with('items')->findOrFail($id);
+
+        DB::beginTransaction();
+        try {
+            $today = \Carbon\Carbon::today();
+            $termDays = 0;
+            if ($source->invoice_date && $source->due_date) {
+                $termDays = max(0, (int) $source->invoice_date->diffInDays($source->due_date, false));
+            }
+            $dueDate = $today->copy()->addDays($termDays);
+
+            $copy = Invoice::create([
+                'invoice_number' => Invoice::generateNextInvoiceNumber($source->company?->name),
+                'title'          => $source->title,
+                'summary'        => $source->summary,
+                'company_id'     => $source->company_id,
+                'customer_id'    => $source->customer_id,
+                'site_id'        => $source->site_id,
+                'invoice_date'   => $today,
+                'due_date'       => $dueDate,
+                'po_so_number'   => $source->po_so_number,
+                'subtotal'       => $source->subtotal,
+                'tax_total'      => $source->tax_total,
+                'total'          => $source->total,
+                'amount_due'     => $source->total,
+                'notes'          => $source->notes,
+                'status'         => 'active',
+            ]);
+
+            foreach ($source->items as $item) {
+                $copy->items()->create($item->only([
+                    'product_service', 'description', 'uom', 'quantity', 'rate', 'tax', 'tax_rate', 'amount',
+                ]));
+            }
+
+            DB::commit();
+
+            return redirect()->route('invoices.index')
+                ->with('success', 'Invoice duplicated as ' . $copy->invoice_number . '. You can edit its dates or items now.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->route('invoices.index')->with('error', 'Error duplicating invoice: ' . $e->getMessage());
         }
     }
 

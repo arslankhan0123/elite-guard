@@ -1176,6 +1176,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/show/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('/edit/{id}', [InvoiceController::class, 'edit'])->name('invoices.edit');
         Route::post('/update/{id}', [InvoiceController::class, 'update'])->name('invoices.update');
+        Route::post('/duplicate/{id}', [InvoiceController::class, 'duplicate'])->name('invoices.duplicateCreate');
         Route::get('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoices.delete');
         Route::get('/download-pdf/{id}', [InvoiceController::class, 'downloadPdf'])->name('invoices.downloadPdf');
         Route::get('/send-email/{id}', [InvoiceController::class, 'sendEmail'])->name('invoices.sendEmail');
