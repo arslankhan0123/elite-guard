@@ -40,11 +40,51 @@ class InvoiceController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->company_id);
+        }
+
+        if ($request->filled('site_id')) {
+            $query->where('site_id', $request->site_id);
+        }
+
+        if ($request->filled('invoice_from')) {
+            $query->whereDate('invoice_date', '>=', $request->invoice_from);
+        }
+        if ($request->filled('invoice_to')) {
+            $query->whereDate('invoice_date', '<=', $request->invoice_to);
+        }
+
+        if ($request->filled('due_from')) {
+            $query->whereDate('due_date', '>=', $request->due_from);
+        }
+        if ($request->filled('due_to')) {
+            $query->whereDate('due_date', '<=', $request->due_to);
+        }
+
+        if ($request->filled('min_amount')) {
+            $query->where('total', '>=', (float) $request->min_amount);
+        }
+        if ($request->filled('max_amount')) {
+            $query->where('total', '<=', (float) $request->max_amount);
+        }
+
+        if ($request->input('email_status') === 'sent') {
+            $query->whereNotNull('last_emailed_at');
+        } elseif ($request->input('email_status') === 'not_sent') {
+            $query->whereNull('last_emailed_at');
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('invoice_number', 'like', "%{$search}%")
                   ->orWhere('title', 'like', "%{$search}%")
+                  ->orWhere('po_so_number', 'like', "%{$search}%")
                   ->orWhereHas('company', function ($c) use ($search) {
                       $c->where('name', 'like', "%{$search}%");
                   })->orWhereHas('customer', function ($c) use ($search) {
@@ -52,6 +92,11 @@ class InvoiceController extends Controller
                   });
             });
         }
+
+        $filterCustomers = Customer::orderBy('name', 'asc')->get(['id', 'name']);
+        $filterCompanies = Company::orderBy('name', 'asc')->get(['id', 'name']);
+        $filterSites = Site::when($request->filled('company_id'), fn ($q) => $q->where('company_id', $request->company_id))
+            ->orderBy('name', 'asc')->get(['id', 'name']);
 
         $invoices = $query->get();
 
@@ -87,7 +132,10 @@ class InvoiceController extends Controller
             'activeCount',
             'activeSum',
             'waitingCount',
-            'waitingSum'
+            'waitingSum',
+            'filterCustomers',
+            'filterCompanies',
+            'filterSites'
         ));
     }
 
