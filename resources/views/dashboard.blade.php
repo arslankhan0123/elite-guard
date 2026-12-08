@@ -506,6 +506,35 @@
         </div>
     </div>
 
+    <!-- Notifications (realtime) -->
+    <div class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="card shadow-sm border-0 rounded-4">
+                <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="fw-bold text-dark mb-0">
+                        <i data-feather="bell" class="text-warning me-2"></i> Notifications
+                        <span id="notif-header-count" class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;display:none;">0</span>
+                        <span id="notif-badge" class="d-none"></span>
+                    </h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-soft-success text-success rounded-pill px-3 py-1 fw-bold align-items-center gap-1 d-flex" style="font-size: 0.75rem;">
+                            <span class="spinner-grow spinner-grow-sm text-success" role="status" aria-hidden="true"></span> Realtime
+                        </span>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="notif-mark-all-read">Mark all read</button>
+                        <a href="{{ route('notifications.all') }}" class="btn btn-sm btn-primary rounded-pill px-3">View all</a>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-3">
+                    <ul class="list-unstyled mb-0" id="notificationList">
+                        <li class="text-center text-muted py-4" id="notif-empty" style="font-size:0.9rem;">
+                            <i class="mdi mdi-check-circle me-1 text-success"></i> All caught up!
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ============================================================ -->
     <!-- Daily Shift Tours + Runsheets Side by Side -->
     <!-- ============================================================ -->

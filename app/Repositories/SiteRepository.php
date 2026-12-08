@@ -22,7 +22,7 @@ class SiteRepository
     public function getAllSitesAndNfcTags()
     {
         $sites = Site::with('company', 'nfcTags')->orderBy('id', 'desc')->get();
-        $nfcTags = NfcTag::with('site')->orderBy('id', 'desc')->get();
+        $nfcTags = NfcTag::with('site')->orderBy('site_id')->ordered()->get();
         $data = [
             'status' => true,
             'message' => 'Sites and NfcTags retrieved successfully',

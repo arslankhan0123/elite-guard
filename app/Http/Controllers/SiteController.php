@@ -100,9 +100,8 @@ class SiteController extends Controller
 
     public function nfcTags($site_id)
     {
-        $site = Site::with(['nfcTags' => function($q) {
-            $q->orderBy('id', 'desc');
-        }])->findOrFail($site_id);
+        // tags come ordered by the drag & drop order (sort_order) from the Site::nfcTags() relation
+        $site = Site::with('nfcTags')->findOrFail($site_id);
 
         return view('admin.sites.nfc-tags', compact('site'));
     }
@@ -336,7 +335,7 @@ class SiteController extends Controller
         $shiftNames = \App\Models\Shift::whereNotNull('shift_name')->where('shift_name', '!=', '')
             ->distinct()->orderBy('shift_name')->pluck('shift_name');
 
-        $nfcTags = \App\Models\NfcTag::where('site_id', $site_id)->get();
+        $nfcTags = \App\Models\NfcTag::where('site_id', $site_id)->ordered()->get();
 
         $prevWeek = $weekStart->copy()->subWeek()->format('Y-m-d');
         $nextWeek = $weekStart->copy()->addWeek()->format('Y-m-d');
@@ -403,7 +402,7 @@ class SiteController extends Controller
         ->get();
 
         $guards = \App\Models\User::all();
-        $nfcTags = \App\Models\NfcTag::all();
+        $nfcTags = \App\Models\NfcTag::orderBy('site_id')->ordered()->get();
         $sites = \App\Models\Site::with('company')->where('status', true)->get();
         $filterSites = Site::orderBy('name')->get();
         $shiftNames = \App\Models\Shift::whereNotNull('shift_name')->where('shift_name', '!=', '')

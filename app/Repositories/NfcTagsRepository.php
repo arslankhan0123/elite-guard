@@ -13,7 +13,7 @@ class NfcTagsRepository
     {
         $user = Auth::user();
         $sites = $user->sites()->with(['company', 'nfcTags'])->orderBy('name')->get();
-        $nfcTags = NfcTag::whereIn('site_id', $sites->pluck('id'))->with('site.company')->orderBy('id', 'desc')->get();
+        $nfcTags = NfcTag::whereIn('site_id', $sites->pluck('id'))->with('site.company')->orderBy('site_id')->ordered()->get();
         // $nfcTags = NfcTag::with('site.company')->orderBy('id', 'desc')->get();
         $data = [
             'status' => true,
@@ -26,7 +26,7 @@ class NfcTagsRepository
     // Get all NFC tags
     public function getAllNfcTags()
     {
-        $nfcTags = NfcTag::with('site.company')->orderBy('id', 'desc')->get();
+        $nfcTags = NfcTag::with('site.company')->orderBy('site_id')->ordered()->get();
         $data = [
             'status' => true,
             'message' => 'NFC Tags retrieved successfully',
@@ -72,7 +72,7 @@ class NfcTagsRepository
 
     public function getNfcTagsBySiteId($site_id)
     {
-        $nfcTags = NfcTag::where('site_id', $site_id)->with('site.company')->orderBy('id', 'desc')->get();
+        $nfcTags = NfcTag::where('site_id', $site_id)->with('site.company')->ordered()->get();
         $data = [
             'status' => true,
             'message' => 'NFC Tags for the specified site retrieved successfully',
@@ -88,7 +88,7 @@ class NfcTagsRepository
             ->withExists(['timeClocks as time_clock' => function ($q) {
                 $q->select(DB::raw(1));
             }])
-            ->orderBy('id', 'desc')
+            ->ordered()
             ->get();
 
         return [
@@ -104,7 +104,8 @@ class NfcTagsRepository
             ->withExists(['timeClocks as time_clock' => function ($q) {
                 $q->select(DB::raw(1));
             }])
-            ->orderBy('id', 'desc')
+            ->orderBy('site_id')
+            ->ordered()
             ->get();
 
         return [

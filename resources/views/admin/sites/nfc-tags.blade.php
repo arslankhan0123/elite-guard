@@ -10,6 +10,7 @@
 @endsection
 
 @section('content')
+@php $canReorder = auth()->user()->hasAdminPermission('nfc', 'update'); @endphp
 <style>
     .nfc-card-header {
         background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
@@ -123,10 +124,15 @@
                 {{-- Success / Error alerts --}}
                 <div id="ajax-alert" class="d-none"></div>
 
+                @if($canReorder)
+                <p class="text-muted small mb-2"><i class="mdi mdi-drag"></i> Drag a row by its handle to change the order. The order is saved automatically and is used everywhere (reports and API).</p>
+                @endif
+
                 <div class="table-responsive">
-                    <table id="custom-table" class="table nfc-table mb-0">
+                    <table id="custom-table" class="table nfc-table mb-0" data-server-paginated>
                         <thead>
                             <tr>
+                                @if($canReorder)<th style="width:40px;" title="Drag to reorder"></th>@endif
                                 <th>#</th>
                                 <th>UID <span class="fw-normal ms-1" style="text-transform:none;letter-spacing:0; color:white">(click to copy)</span></th>
                                 <th>Tag Name</th>
@@ -139,6 +145,7 @@
                         <tbody id="nfc-tags-tbody">
                             @foreach($site->nfcTags as $tag)
                             <tr id="nfc-row-{{ $tag->id }}">
+                                @if($canReorder)<td class="drag-handle text-center" title="Drag to change the order"><i class="mdi mdi-drag"></i></td>@endif
                                 <td class="text-muted fw-semibold">{{ $tag->id }}</td>
                                 <td>
                                     <span class="uid-chip"
@@ -387,7 +394,67 @@
 @endsection
 
 @section('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
+    const CAN_REORDER = @json($canReorder);
+    const SITE_ID = {{ $site->id }};
+    const DRAG_CELL = CAN_REORDER ?
+        '<td class="drag-handle text-center" title="Drag to change the order"><i class="mdi mdi-drag"></i></td>' :
+        '';
+
+    /* ── Drag & drop order of check points (saved to nfc_tags.sort_order) ── */
+    $(function() {
+        if (!CAN_REORDER || typeof Sortable === 'undefined') return;
+
+        const tbody = document.getElementById('nfc-tags-tbody');
+
+        const sortable = Sortable.create(tbody, {
+            handle: '.drag-handle',
+            animation: 150,
+            ghostClass: 'nfc-drag-ghost',
+            onEnd: saveOrder,
+        });
+
+        /* While the search box is used some rows are hidden, so ordering is paused */
+        $(document).on('input keyup', '#custom-table_filter input', function() {
+            sortable.option('disabled', this.value.trim() !== '');
+        });
+
+        function saveOrder() {
+            const order = Array.from(tbody.querySelectorAll('tr[id^="nfc-row-"]'))
+                .map(tr => parseInt(tr.id.replace('nfc-row-', ''), 10));
+
+            /* keep the DataTable's own row list in the new order (so search / redraw does not undo it) */
+            try {
+                const dt = $('#custom-table').DataTable();
+                const rows = Array.from(tbody.querySelectorAll('tr'));
+                dt.clear();
+                dt.rows.add(rows).draw(false);
+            } catch (e) {}
+
+            fetch('{{ route("nfc.update-order") }}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('[name="_token"]').value,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        site_id: SITE_ID,
+                        order: order
+                    }),
+                })
+                .then(async res => {
+                    const data = await res.json();
+                    if (!res.ok) throw data;
+                    toastr.success('Check point order saved.', 'Saved');
+                })
+                .catch(err => {
+                    toastr.error((err && err.message) || 'Could not save the order. Please refresh and try again.', 'Error');
+                });
+        }
+    });
+
     /* ── Copy UID to clipboard ── */
     function copyToClipboard(text) {
         navigator.clipboard.writeText(text).then(() => {
@@ -595,6 +662,7 @@
         const deleteUrl = '{{ route("nfc.delete", ":id") }}'.replace(':id', tag.id);
 
         row.innerHTML = `
+            ${DRAG_CELL}
             <td class="text-muted fw-semibold">${tag.id}</td>
             <td>
                 <span class="uid-chip"
@@ -728,6 +796,7 @@
         tr.id = 'nfc-row-' + tag.id;
         tr.style.animation = 'fadeIn 0.4s ease';
         tr.innerHTML = `
+            ${DRAG_CELL}
             <td class="text-muted fw-semibold">${tag.id}</td>
             <td>
                 <span class="uid-chip"
@@ -765,9 +834,9 @@
             </td>
         `;
 
-        /* Prepend so newest is on top */
+        /* New check points go to the end of the order (same as the server) */
         const tbody = document.getElementById('nfc-tags-tbody');
-        tbody.insertBefore(tr, tbody.firstChild);
+        tbody.appendChild(tr);
 
         /* Re-init Bootstrap tooltips for the new row */
         tr.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
@@ -777,6 +846,23 @@
 </script>
 
 <style>
+    .drag-handle {
+        cursor: grab;
+        width: 40px;
+        color: #8a8fa3;
+        font-size: 22px;
+        user-select: none;
+    }
+
+    .drag-handle:active {
+        cursor: grabbing;
+    }
+
+    .nfc-drag-ghost {
+        opacity: 0.45;
+        background: #eef2ff !important;
+    }
+
     @keyframes fadeIn {
         from {
             opacity: 0;
