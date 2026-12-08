@@ -882,6 +882,7 @@
 <body data-layout="horizontal">
     <!-- Begin page -->
     <div id="layout-wrapper">
+        @include('dashboardLayouts.sidebar')
         @include('dashboardLayouts.header')
         <div class="main-content">
 
