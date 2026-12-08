@@ -197,12 +197,12 @@
         </table>
     </div>
 
-    <!-- Billed Information Card -->
+    <!-- Quotation Information Card -->
     <div class="card">
-        <div class="card-title">Billed Information</div>
+        <div class="card-title">Quotation Information</div>
         <table class="meta-table">
             <tr>
-                <td class="meta-label">Billed By</td>
+                <td class="meta-label">Quoted By</td>
                 <td class="meta-value">
                     <strong>{{ $companyProfile['name'] }}</strong><br>
                     @if($companyProfile['address']){{ $companyProfile['address'] }}<br>@endif
@@ -210,17 +210,17 @@
                     @if($companyProfile['email'])Email: {{ $companyProfile['email'] }}<br>@endif
                     @if($companyProfile['website']){{ $companyProfile['website'] }}@endif
                 </td>
-                <td class="meta-label">Billed To</td>
+                <td class="meta-label">Quoted To</td>
                 <td class="meta-value">
-                    <strong>{{ $quotation->customer?->name ?: ($quotation->company?->name ?: 'N/A') }}</strong><br>
-                    @if($quotation->customer?->company_name){{ $quotation->customer->company_name }}<br>@endif
-                    @if($quotation->customer?->email){{ $quotation->customer->email }}<br>@endif
-                    @if($quotation->customer?->phone){{ $quotation->customer->phone }}<br>@endif
+                    <strong>{{ $quotation->display_customer_name }}</strong><br>
+                    @if($quotation->display_customer_company){{ $quotation->display_customer_company }}<br>@endif
+                    @if($quotation->display_customer_email){{ $quotation->display_customer_email }}<br>@endif
+                    @if($quotation->display_customer_phone){{ $quotation->display_customer_phone }}<br>@endif
                     @if($quotation->site)
                         Site: {{ $quotation->site->name }}<br>
                         {{ $quotation->site->address }}<br>
-                    @elseif($quotation->customer?->address)
-                        {{ $quotation->customer->address }}<br>
+                    @elseif($quotation->display_customer_address)
+                        {{ $quotation->display_customer_address }}<br>
                     @elseif($quotation->company)
                         {{ $quotation->company->address }}<br>
                     @endif

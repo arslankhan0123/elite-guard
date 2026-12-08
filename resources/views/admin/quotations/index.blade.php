@@ -211,7 +211,7 @@
                                     </a>
                                 </td>
                                 <td>
-                                    {{ $quotation->customer?->name ?: ($quotation->company?->name ?: 'N/A') }}
+                                    {{ $quotation->display_customer_name }}
                                     @if($quotation->site)
                                         <br><small class="text-muted"><i class="fa fa-map-marker-alt me-1"></i>{{ $quotation->site->name }}</small>
                                     @endif
@@ -242,7 +242,7 @@
                                                 <i data-feather="file-text" style="width: 14px; height: 14px;"></i>
                                             </button>
                                         </a>
-                                        <a class="text-decoration-none text-dark me-2" href="{{ route('quotations.sendEmail', $quotation->id) }}" data-bs-toggle="tooltip" title="Send Email to Customer" onclick="return confirm('Send quotation email to {{ $quotation->customer?->email ?: ($quotation->company?->email ?: 'customer') }}?')">
+                                        <a class="text-decoration-none text-dark me-2" href="{{ route('quotations.sendEmail', $quotation->id) }}" data-bs-toggle="tooltip" title="Send Email to Customer" onclick="return confirm('Send quotation email to {{ $quotation->display_customer_email ?: ($quotation->company?->email ?: 'customer') }}?')">
                                             <button class="btn btn-sm btn-primary d-flex align-items-center justify-content-center" style="width: 1.875rem; height: 1.875rem; padding: 0; border-radius: 7px; background-color: #2563eb; border-color: #2563eb;" type="button">
                                                 <i data-feather="mail" style="width: 14px; height: 14px;"></i>
                                             </button>
