@@ -189,7 +189,7 @@ class SiteTourItemRepository
             }
         }
 
-        $scan = DB::transaction(function () use ($data, $request, $uploadedImages) {
+        $scan = DB::transaction(function () use ($data, $request, $uploadedImages, $user) {
             $siteTourItem = SiteTourItem::findOrFail($data['site_tour_item_id']);
             if ($request->exists('reason')) {
                 $siteTourItem->update([

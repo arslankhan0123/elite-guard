@@ -80,7 +80,7 @@
                     <i data-feather="file-text" style="width: 14px; height: 14px;"></i>
                 </button>
             </a>
-            <a class="text-decoration-none text-dark me-2" href="{{ route('quotations.sendEmail', $quotation->id) }}" data-bs-toggle="tooltip" title="Send Email to Customer" onclick="return confirm('Send quotation email to {{ $quotation->customer?->email ?: ($quotation->company?->email ?: 'customer') }}?')">
+            <a class="text-decoration-none text-dark me-2" href="{{ route('quotations.sendEmail', $quotation->id) }}" data-bs-toggle="tooltip" title="Send Email to Customer" onclick="return confirm('Send quotation email to {{ $quotation->display_customer_email ?: ($quotation->company?->email ?: 'customer') }}?')">
                 <button class="btn btn-sm btn-primary d-flex align-items-center justify-content-center" style="width: 1.875rem; height: 1.875rem; padding: 0; border-radius: 7px; background-color: #2563eb; border-color: #2563eb;" type="button">
                     <i data-feather="mail" style="width: 14px; height: 14px;"></i>
                 </button>
@@ -147,15 +147,15 @@
             </div>
         </div>
 
-        <!-- Billed Information Card -->
+        <!-- Quotation Information Card -->
         <div class="card border shadow-sm mb-4">
             <div class="card-body">
-                <div class="section-card-title"><i class="mdi mdi-account-group me-1"></i> Billed Information</div>
+                <div class="section-card-title"><i class="mdi mdi-account-group me-1"></i> Quotation Information</div>
                 <div class="table-responsive">
                     <table class="table table-bordered align-middle mb-0">
                         <tbody>
                             <tr>
-                                <td class="meta-box-label">Billed By</td>
+                                <td class="meta-box-label">Quoted By</td>
                                 <td class="meta-box-val">
                                     <strong>{{ $companyProfile['name'] }}</strong><br>
                                     @if($companyProfile['address']){{ $companyProfile['address'] }}<br>@endif
@@ -163,17 +163,17 @@
                                     @if($companyProfile['email'])Email: {{ $companyProfile['email'] }}<br>@endif
                                     @if($companyProfile['website']){{ $companyProfile['website'] }}@endif
                                 </td>
-                                <td class="meta-box-label">Billed To</td>
+                                <td class="meta-box-label">Quoted To</td>
                                 <td class="meta-box-val">
-                                    <strong>{{ $quotation->customer?->name ?: ($quotation->company?->name ?: 'N/A') }}</strong><br>
-                                    @if($quotation->customer?->company_name){{ $quotation->customer->company_name }}<br>@endif
-                                    @if($quotation->customer?->email){{ $quotation->customer->email }}<br>@endif
-                                    @if($quotation->customer?->phone){{ $quotation->customer->phone }}<br>@endif
+                                    <strong>{{ $quotation->display_customer_name }}</strong><br>
+                                    @if($quotation->display_customer_company){{ $quotation->display_customer_company }}<br>@endif
+                                    @if($quotation->display_customer_email){{ $quotation->display_customer_email }}<br>@endif
+                                    @if($quotation->display_customer_phone){{ $quotation->display_customer_phone }}<br>@endif
                                     @if($quotation->site)
                                         Site: {{ $quotation->site->name }}<br>
                                         {{ $quotation->site->address }}<br>
-                                    @elseif($quotation->customer?->address)
-                                        {{ $quotation->customer->address }}<br>
+                                    @elseif($quotation->display_customer_address)
+                                        {{ $quotation->display_customer_address }}<br>
                                     @elseif($quotation->company)
                                         {{ $quotation->company->address }}<br>
                                     @endif

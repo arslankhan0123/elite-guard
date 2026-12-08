@@ -135,7 +135,7 @@
             </div>
             <div class="col-md-6">
                 <div class="billed-by-info">
-                    <strong>Billed By:</strong><br>
+                    <strong>Quoted By:</strong><br>
                     <strong>{{ $companyProfile['name'] }}</strong><br>
                     @if($companyProfile['address']){{ $companyProfile['address'] }}<br>@endif
                     @if($companyProfile['email']){{ $companyProfile['email'] }}<br>@endif
@@ -189,19 +189,48 @@
         </div>
     </div>
 
-    <!-- Billed To Box -->
+    <!-- Quoted To Box -->
     <div class="quotation-card">
-        <h6 class="fw-bold text-dark mb-4">Billed To</h6>
+        <h6 class="fw-bold text-dark mb-4">Quoted To</h6>
+        @php $customerMode = old('customer_mode', $quotation->customer_id ? 'existing' : ($quotation->customer_name ? 'manual' : 'existing')); @endphp
         <div class="row g-3">
-            <div class="col-md-6">
+            <div class="col-12">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Customer type">
+                    <input type="radio" class="btn-check" name="customer_mode" id="cmExisting" value="existing" {{ $customerMode === 'existing' ? 'checked' : '' }}>
+                    <label class="btn btn-outline-primary" for="cmExisting"><i class="fa fa-users me-1"></i> Select existing customer</label>
+                    <input type="radio" class="btn-check" name="customer_mode" id="cmManual" value="manual" {{ $customerMode === 'manual' ? 'checked' : '' }}>
+                    <label class="btn btn-outline-primary" for="cmManual"><i class="fa fa-pen me-1"></i> Enter customer manually</label>
+                </div>
+            </div>
+            <div class="col-md-6" id="existingCustomerBox">
                 <label class="field-label">Customer *</label>
-                <select name="customer_id" id="customer_id" class="form-select form-control-custom" required>
+                <select name="customer_id" id="customer_id" class="form-select form-control-custom">
                     <option value="">Select Customer *</option>
                     @foreach($customers as $customer)
                         <option value="{{ $customer->id }}" {{ old('customer_id', $quotation->customer_id) == $customer->id ? 'selected' : '' }}>{{ $customer->name }}{{ $customer->company_name ? ' — ' . $customer->company_name : '' }}</option>
                     @endforeach
                 </select>
-                @if($customers->isEmpty())<small class="text-danger">Add a customer before updating this quotation. <a href="{{ route('customers.index') }}">Go to Customers</a></small>@endif
+                @if($customers->isEmpty())<small class="text-muted">No saved customers yet. Use "Enter customer manually" or <a href="{{ route('customers.index') }}">add a customer</a>.</small>@endif
+            </div>
+            <div class="col-12 d-none" id="manualCustomerBox">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="field-label">Customer Name *</label>
+                        <input type="text" name="customer_name" id="customer_name" class="form-control form-control-custom" maxlength="255" placeholder="e.g. John Smith / ABC Trading" value="{{ old('customer_name', $quotation->customer_name) }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="field-label">Email (optional)</label>
+                        <input type="email" name="customer_email" id="customer_email" class="form-control form-control-custom" maxlength="255" placeholder="client@example.com" value="{{ old('customer_email', $quotation->customer_email) }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="field-label">Phone (optional)</label>
+                        <input type="text" name="customer_phone" id="customer_phone" class="form-control form-control-custom" maxlength="50" value="{{ old('customer_phone', $quotation->customer_phone) }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="field-label">Address (optional)</label>
+                        <input type="text" name="customer_address" id="customer_address" class="form-control form-control-custom" maxlength="500" value="{{ old('customer_address', $quotation->customer_address) }}">
+                    </div>
+                </div>
             </div>
             <div class="col-md-6">
                 <label class="field-label">Company (optional)</label>
@@ -290,6 +319,7 @@
         </div>
         <div id="emailRecipients" class="row g-2 w-100 mt-2 d-none">
             <div class="col-md-6">
+                <div id="emailRecipientSelectBox">
                 <label class="field-label" for="email_recipient_id">Send quotation to *</label>
                 <select name="email_recipient_id" id="email_recipient_id" class="form-select form-control-custom" disabled>
                     <option value="">Select recipient</option>
@@ -297,6 +327,11 @@
                         @if(filled($customer->email))<option value="{{ $customer->id }}" {{ old('email_recipient_id') == $customer->id ? 'selected' : '' }}>{{ $customer->name }} — {{ $customer->email }}</option>@endif
                     @endforeach
                 </select>
+                </div>
+                <div id="emailRecipientManualBox" class="d-none">
+                    <label class="field-label" for="email_recipient_email">Send quotation to (email) *</label>
+                    <input type="email" name="email_recipient_email" id="email_recipient_email" class="form-control form-control-custom" disabled value="{{ old('email_recipient_email') }}" placeholder="client@example.com">
+                </div>
             </div>
             <div class="col-md-6">
                 <label class="field-label">CC (optional)</label>
@@ -390,14 +425,35 @@
 <script>
 $(document).ready(function() {
     let itemIndex = 0;
+    function isManualCustomer() { return $('input[name="customer_mode"]:checked').val() === 'manual'; }
+
     function toggleEmailRecipients() {
         const enabled = $('#sendEmail').is(':checked');
+        const manual = isManualCustomer();
         $('#emailRecipients').toggleClass('d-none', !enabled);
-        $('#email_recipient_id, #ccCustomerToggle, .cc-customer-option input').prop('disabled', !enabled);
-        $('#email_recipient_id').prop('required', enabled);
+        $('#emailRecipientSelectBox').toggleClass('d-none', manual);
+        $('#emailRecipientManualBox').toggleClass('d-none', !manual);
+        $('#email_recipient_id').prop('disabled', !enabled || manual).prop('required', enabled && !manual);
+        $('#email_recipient_email').prop('disabled', !enabled || !manual).prop('required', enabled && manual);
+        $('#ccCustomerToggle, .cc-customer-option input').prop('disabled', !enabled);
     }
     $('#sendEmail').on('change', toggleEmailRecipients);
-    toggleEmailRecipients();
+
+    function toggleCustomerMode() {
+        const manual = isManualCustomer();
+        $('#existingCustomerBox').toggleClass('d-none', manual);
+        $('#manualCustomerBox').toggleClass('d-none', !manual);
+        $('#customer_id').prop('disabled', manual).prop('required', !manual);
+        $('#manualCustomerBox :input').prop('disabled', !manual);
+        $('#customer_name').prop('required', manual);
+        if (manual && !$('#email_recipient_email').val()) { $('#email_recipient_email').val($('#customer_email').val()); }
+        toggleEmailRecipients();
+    }
+    $('input[name="customer_mode"]').on('change', toggleCustomerMode);
+    $('#customer_email').on('input', function() {
+        if (isManualCustomer()) { $('#email_recipient_email').val(this.value); }
+    });
+    toggleCustomerMode();
     function updateCcCustomerLabel() {
         const selected = $('.cc-customer-option input:checked').map(function() { return $(this).closest('label').find('span').contents().first().text().trim(); }).get();
         $('#ccCustomerToggle').text(selected.length ? selected.join(', ') : 'Select CC recipients');

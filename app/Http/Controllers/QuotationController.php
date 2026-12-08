@@ -40,6 +40,7 @@ class QuotationController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('quotation_number', 'like', "%{$search}%")
                   ->orWhere('title', 'like', "%{$search}%")
+                  ->orWhere('customer_name', 'like', "%{$search}%")
                   ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"));
             });
@@ -116,7 +117,7 @@ class QuotationController extends Controller
                 'title'            => $request->title ?: 'Quotation',
                 'summary'          => $request->summary,
                 'company_id'       => $request->company_id,
-                'customer_id'      => $request->customer_id,
+                ...$this->customerData($request),
                 'site_id'          => $request->site_id,
                 'quotation_date'   => $request->quotation_date,
                 'valid_until'      => $request->valid_until,
@@ -196,7 +197,7 @@ class QuotationController extends Controller
                 'title'            => $request->title ?: 'Quotation',
                 'summary'          => $request->summary,
                 'company_id'       => $request->company_id,
-                'customer_id'      => $request->customer_id,
+                ...$this->customerData($request),
                 'site_id'          => $request->site_id,
                 'quotation_date'   => $request->quotation_date,
                 'valid_until'      => $request->valid_until,
@@ -227,9 +228,9 @@ class QuotationController extends Controller
     {
         $quotation = Quotation::with(['company', 'customer', 'site', 'items'])->findOrFail($id);
 
-        $recipientEmail = $quotation->customer?->email;
+        $recipientEmail = $quotation->display_customer_email;
         if (! $recipientEmail) {
-            return redirect()->back()->with('error', 'Unable to send quotation: selected customer does not have an email address configured.');
+            return redirect()->back()->with('error', 'Unable to send quotation: the customer does not have an email address configured.');
         }
 
         try {
@@ -260,7 +261,12 @@ class QuotationController extends Controller
             'title'            => 'required|string|max:255',
             'summary'          => 'nullable|string',
             'company_id'       => 'nullable|exists:companies,id',
-            'customer_id'      => 'required|exists:customers,id',
+            'customer_mode'    => 'nullable|in:existing,manual',
+            'customer_id'      => 'required_unless:customer_mode,manual|nullable|exists:customers,id',
+            'customer_name'    => 'required_if:customer_mode,manual|nullable|string|max:255',
+            'customer_email'   => 'nullable|email|max:255',
+            'customer_phone'   => 'nullable|string|max:50',
+            'customer_address' => 'nullable|string|max:500',
             'site_id'          => 'nullable|exists:sites,id',
             'quotation_date'   => 'required|date',
             'valid_until'      => 'required|date|after_or_equal:quotation_date',
@@ -282,22 +288,54 @@ class QuotationController extends Controller
             return;
         }
 
-        $request->validate([
-            'email_recipient_id'      => 'required|exists:customers,id',
-            'email_cc_customer_ids'   => 'nullable|array',
-            'email_cc_customer_ids.*' => 'distinct|exists:customers,id',
-        ]);
-
-        if (! Customer::whereKey($request->email_recipient_id)->whereNotNull('email')->where('email', '<>', '')->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'email_recipient_id' => 'The selected recipient does not have an email address.',
+        if ($request->input('customer_mode') === 'manual') {
+            // Manually typed customer: the quotation goes to the typed email address.
+            $request->validate([
+                'email_recipient_email'   => 'required|email',
+                'email_cc_customer_ids'   => 'nullable|array',
+                'email_cc_customer_ids.*' => 'distinct|exists:customers,id',
             ]);
+        } else {
+            $request->validate([
+                'email_recipient_id'      => 'required|exists:customers,id',
+                'email_cc_customer_ids'   => 'nullable|array',
+                'email_cc_customer_ids.*' => 'distinct|exists:customers,id',
+            ]);
+
+            if (! Customer::whereKey($request->email_recipient_id)->whereNotNull('email')->where('email', '<>', '')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'email_recipient_id' => 'The selected recipient does not have an email address.',
+                ]);
+            }
         }
+
         if (Customer::whereIn('id', $request->input('email_cc_customer_ids', []))->where(fn ($q) => $q->whereNull('email')->orWhere('email', ''))->exists()) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'email_cc_customer_ids' => 'Every selected CC customer must have an email address.',
             ]);
         }
+    }
+
+    /** Either a saved customer, or the manually typed customer details. */
+    private function customerData(Request $request): array
+    {
+        if ($request->input('customer_mode') === 'manual') {
+            return [
+                'customer_id'      => null,
+                'customer_name'    => trim((string) $request->customer_name),
+                'customer_email'   => $request->customer_email ?: null,
+                'customer_phone'   => $request->customer_phone ?: null,
+                'customer_address' => $request->customer_address ?: null,
+            ];
+        }
+
+        return [
+            'customer_id'      => $request->customer_id,
+            'customer_name'    => null,
+            'customer_email'   => null,
+            'customer_phone'   => null,
+            'customer_address' => null,
+        ];
     }
 
     /** @return array{0: array, 1: float, 2: float} items, subtotal, tax total */
@@ -341,11 +379,13 @@ class QuotationController extends Controller
         }
 
         $quotation->load(['company', 'customer', 'site', 'items']);
-        $recipientEmail = Customer::whereKey($request->email_recipient_id)->value('email');
+        $recipientEmail = $request->input('customer_mode') === 'manual'
+            ? $request->email_recipient_email
+            : Customer::whereKey($request->email_recipient_id)->value('email');
         $ccEmails = Customer::whereIn('id', $request->input('email_cc_customer_ids', []))->whereNotNull('email')->pluck('email')->all();
 
         if (! $recipientEmail) {
-            return ' (Note: Quotation saved, but the selected customer has no email address configured)';
+            return ' (Note: Quotation saved, but the customer has no email address configured)';
         }
 
         try {
