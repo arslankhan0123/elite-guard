@@ -389,6 +389,32 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         \App\Models\AdminNotification::whereNull('read_at')->update(['read_at' => now()]);
         return response()->json(['success' => true]);
     });
+    // ─── Panic alert TEST (permission: panic-test.list via IsSuperAdmin middleware) ───
+    Route::post('/panic-test/send', function (\Illuminate\Http\Request $request) {
+        abort_unless($request->user() && $request->user()->hasAdminPermission('panic-test', 'list'), 403);
+
+        $sender = $request->user();
+        $users  = \App\Models\User::whereNotNull('fcm_token')->where('id', '!=', $sender->id)->get();
+        $sent = 0; $failed = 0;
+
+        foreach ($users as $u) {
+            try {
+                \Illuminate\Support\Facades\Notification::send($u, new \App\Notifications\PanicTestNotification($sender->name));
+                $sent++;
+            } catch (\Throwable $e) {
+                $failed++;
+                \Illuminate\Support\Facades\Log::error('Panic TEST failed', ['user_id' => $u->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        \Illuminate\Support\Facades\Log::info('Panic TEST triggered', ['by' => $sender->id, 'sent' => $sent, 'failed' => $failed]);
+
+        return response()->json([
+            'status' => true,
+            'message' => "Test alert sent to {$sent} user(s)" . ($failed ? ", {$failed} failed." : '.'),
+        ]);
+    })->name('panic-test.send');
+
     // ────────────────────────────────────────────────────────────────
 
     Route::get('/dashboard/live-data', function () {

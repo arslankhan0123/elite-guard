@@ -271,6 +271,14 @@
                             </a>
                         </li> -->
                         @endif
+                        @if(Auth::user()->hasAdminPermission('panic-test', 'list'))
+                        <li class="nav-item">
+                            <a class="nav-link arrow-none" href="javascript:void(0);" id="panicTestBtn" title="Send a test panic alert to all guards/users">
+                                <i class="icon nav-icon" data-feather="alert-triangle"></i>
+                                <span>Test Panic</span>
+                            </a>
+                        </li>
+                        @endif
                     @endif
                         @if(collect(['sites', 'policies', 'orientations', 'pay-slips', 'tax-docs', 'management-reports', 'numbers', 'notice-board', 'post-esc', 'open-shifts', 'availabilities'])->contains(fn($module) => Auth::user()->hasAdminPermission($module, 'list')))
                         <li class="nav-item dropdown">
@@ -576,5 +584,31 @@
         }
     });
     // ────────────────────────────────────────────────────────────────────
+})();
+</script>
+
+<script>
+(function () {
+    const btn = document.getElementById('panicTestBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+        if (btn.dataset.busy) return;
+        if (!confirm('Send a TEST panic alert to all guards/users?\n\nThe message will say it is only a test, not a real emergency.')) return;
+        btn.dataset.busy = '1';
+        const label = btn.querySelector('span');
+        const old = label.textContent;
+        label.textContent = 'Sending...';
+        fetch("{{ route('panic-test.send') }}", {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'Accept': 'application/json'
+            }
+        })
+        .then(r => r.json().then(d => ({ ok: r.ok, d })))
+        .then(res => alert(res.ok && res.d.status ? res.d.message : 'Could not send the test alert.'))
+        .catch(() => alert('Could not send the test alert.'))
+        .finally(() => { label.textContent = old; delete btn.dataset.busy; });
+    });
 })();
 </script>
