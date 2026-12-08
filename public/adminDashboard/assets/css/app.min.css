@@ -1334,7 +1334,7 @@ body[data-layout=horizontal][data-sidebar-size=sm] .navbar-brand-box {
 
     body[data-layout=horizontal] .container-fluid,
     body[data-layout=horizontal] .navbar-header {
-        max-width: 85%
+        max-width: 95%
     }
 }
 
