@@ -24,16 +24,16 @@ class SiteScan extends Model
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function nfcTag()
     {
-        return $this->belongsTo(NfcTag::class);
+        return $this->belongsTo(NfcTag::class)->withTrashed();
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 }

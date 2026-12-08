@@ -28,7 +28,7 @@ class WeeklyRunSheetScan extends Model
 
     public function weeklyRunSheet()
     {
-        return $this->belongsTo(WeeklyRunSheet::class);
+        return $this->belongsTo(WeeklyRunSheet::class)->withTrashed();
     }
 
     public function weeklyRunSheetEntry()
@@ -38,11 +38,11 @@ class WeeklyRunSheetScan extends Model
 
     public function nfcTag()
     {
-        return $this->belongsTo(NfcTag::class);
+        return $this->belongsTo(NfcTag::class)->withTrashed();
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 }

@@ -685,7 +685,7 @@ class SiteController extends Controller
                 if (isset($intendedKeys[$key])) {
                     unset($intendedKeys[$key]);
                 } else {
-                    $existing->delete();
+                    $existing->forceDelete(); // tour edit, not a user delete: no Trash entry
                 }
             }
             

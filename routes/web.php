@@ -1244,6 +1244,13 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::post('/update/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'update'])->name('uniform-assignments.update');
         Route::get('/delete/{id}', [\App\Http\Controllers\UniformAssignmentController::class, 'delete'])->name('uniform-assignments.delete');
     });
+
+    // ─── Trash: every soft deleted record, restore or delete permanently (tenant DB) ───
+    Route::group(['prefix' => '/trash'], function () {
+        Route::get('/', [\App\Http\Controllers\TrashController::class, 'index'])->name('trash.index');
+        Route::post('/restore/{module}/{id}', [\App\Http\Controllers\TrashController::class, 'restore'])->name('trash.restore');
+        Route::delete('/delete/{module}/{id}', [\App\Http\Controllers\TrashController::class, 'destroy'])->name('trash.destroy');
+    });
 });
 
 Route::middleware('auth')->group(function () {

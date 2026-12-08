@@ -17,11 +17,11 @@ class TimeClock extends Model
     // Define relationships
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function nfcTag()
     {
-        return $this->belongsTo(NfcTag::class);
+        return $this->belongsTo(NfcTag::class)->withTrashed();
     }
 }

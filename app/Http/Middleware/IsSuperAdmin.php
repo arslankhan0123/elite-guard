@@ -66,13 +66,14 @@ class IsSuperAdmin
             str_starts_with($routeName, 'cities.') => 'cities',
             str_starts_with($routeName, 'uniforms.') => 'uniforms',
             str_starts_with($routeName, 'uniform-assignments.') => 'uniform-assignments',
+            str_starts_with($routeName, 'trash.') => 'trash',
             default => null,
         };
 
         $action = match (true) {
             str_contains($routeName, 'delete'), str_contains($routeName, 'destroy') => 'delete',
             str_contains($routeName, 'create'), str_contains($routeName, 'store'), $routeName === 'quotations.nextNumber' => 'create',
-            str_contains($routeName, 'edit'), str_contains($routeName, 'update'), str_contains($routeName, 'approve'), str_contains($routeName, 'reject'), str_contains($routeName, 'assign') => 'update',
+            str_contains($routeName, 'edit'), str_contains($routeName, 'update'), str_contains($routeName, 'restore'), str_contains($routeName, 'approve'), str_contains($routeName, 'reject'), str_contains($routeName, 'assign') => 'update',
             $routeName === 'dashboard', str_ends_with($routeName, '.index'),
                 in_array($routeName, ['reports.all', 'sites.tours.all', 'sites.tours', 'weekly-run-sheets.show', 'schedules.ajax', 'open-shifts.claims', 'products.getAjax', 'invoices.sitesByCompany', 'quotations.sitesByCompany'], true),
                 str_starts_with($routeName, 'forms.'), str_starts_with($routeName, 'security-reports.') => 'list',

@@ -21,6 +21,6 @@ class FireWatchPatrolLog extends Model
 
     public function fireWatchReport()
     {
-        return $this->belongsTo(FireWatchReport::class);
+        return $this->belongsTo(FireWatchReport::class)->withTrashed();
     }
 }

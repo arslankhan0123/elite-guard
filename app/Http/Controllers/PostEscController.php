@@ -98,10 +98,7 @@ class PostEscController extends Controller
     {
         $post = PostEsc::findOrFail($id);
 
-        if ($post->pdf_path) {
-            Storage::disk('public')->delete($post->pdf_path);
-        }
-
+        // soft delete: the PDF is kept until the post is deleted permanently from Trash
         $post->delete();
 
         return redirect()->route('post-esc.index')->with('success', 'Post & ESC deleted successfully.');

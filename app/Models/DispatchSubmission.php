@@ -15,11 +15,11 @@ class DispatchSubmission extends Model
 
     public function dispatch()
     {
-        return $this->belongsTo(Dispatch::class);
+        return $this->belongsTo(Dispatch::class)->withTrashed();
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 }

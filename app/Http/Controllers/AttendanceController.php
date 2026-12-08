@@ -68,10 +68,7 @@ class AttendanceController extends Controller
     {
         $attendance = ShiftAttendance::findOrFail($attendance_id);
 
-        // Delete clock-in / clock-out images from storage (if any) before removing the record
-        \App\Models\Shift::deleteStorageFile($attendance->clock_in_image);
-        \App\Models\Shift::deleteStorageFile($attendance->clock_out_image);
-
+        // soft delete: clock-in / clock-out images are kept until the record is deleted permanently from Trash
         $attendance->delete();
 
         return back()->with('success', 'Attendance record deleted successfully.');

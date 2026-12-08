@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Invoice extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'invoice_number',
@@ -59,17 +61,17 @@ class Invoice extends Model
 
     public function company()
     {
-        return $this->belongsTo(Company::class);
+        return $this->belongsTo(Company::class)->withTrashed();
     }
 
     public function customer()
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class)->withTrashed();
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function items()
@@ -103,7 +105,7 @@ class Invoice extends Model
         $initials = $companyName ? self::generateInitials($companyName) : 'GEN';
         $prefix   = 'EG/' . $initials . '/';
 
-        $latest = self::where('invoice_number', 'like', $prefix . '%')
+        $latest = self::withTrashed()->where('invoice_number', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
             ->first();
 

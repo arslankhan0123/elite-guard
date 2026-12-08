@@ -22,7 +22,7 @@ class SignedOrientation extends Model
      */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**
@@ -30,7 +30,7 @@ class SignedOrientation extends Model
      */
     public function orientation()
     {
-        return $this->belongsTo(Orientation::class);
+        return $this->belongsTo(Orientation::class)->withTrashed();
     }
 
     /**

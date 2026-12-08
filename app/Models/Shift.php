@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Shift extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'schedule_id',
@@ -25,32 +27,105 @@ class Shift extends Model
         parent::boot();
 
         static::deleting(function ($shift) {
-            $shift->deleteAssociatedScansAndTours();
+            if ($shift->isForceDeleting()) {
+                // removed for good (Trash > Delete Permanently): clean up every related record
+                $shift->deleteAssociatedScansAndTours();
+            } else {
+                // soft delete: related tours / run sheets / attendance go to Trash together with the shift
+                $shift->trashAssociated();
+            }
+        });
+
+        static::restoring(function ($shift) {
+            $shift->restoreAssociated();
         });
     }
 
+    // ───────────── related records (tours, tour items, run sheets, attendance) ─────────────
+
+    private function associatedTourItemsQuery()
+    {
+        $userId = $this->schedule?->user_id;
+
+        if (! ($userId && $this->site_id && $this->date)) {
+            return null;
+        }
+
+        return SiteTourItem::where('user_id', $userId)
+            ->where('site_id', $this->site_id)
+            ->where('date', $this->date);
+    }
+
+    private function associatedRunSheets(string $scope = 'active')
+    {
+        $userId = $this->schedule?->user_id;
+        $scoped = fn () => match ($scope) {
+            'all'     => RunSheet::withTrashed(),
+            'trashed' => RunSheet::onlyTrashed(),
+            default   => RunSheet::query(),
+        };
+
+        $runSheets = $scoped()->where('shift_id', $this->id)->get();
+
+        if ($runSheets->isEmpty() && $userId && $this->site_id && $this->date) {
+            $runSheets = $scoped()->where('user_id', $userId)
+                ->where('site_id', $this->site_id)
+                ->where('date', $this->date)
+                ->get();
+        }
+
+        return $runSheets;
+    }
+
+    /** Soft delete everything that belongs to this shift. */
+    public function trashAssociated(): void
+    {
+        foreach (SiteTour::where('shift_id', $this->id)->get() as $siteTour) {
+            $siteTour->delete(); // its tour items follow
+        }
+
+        $this->associatedTourItemsQuery()?->get()->each->delete();
+
+        $this->associatedRunSheets()->each->delete();
+
+        $this->attendances()->get()->each->delete();
+    }
+
+    /** Bring back what trashAssociated() removed (only rows deleted together with the shift). */
+    public function restoreAssociated(): void
+    {
+        if (! $this->deleted_at) {
+            return;
+        }
+
+        $from = $this->deleted_at->copy()->subMinute();
+
+        SiteTour::onlyTrashed()->where('shift_id', $this->id)->where('deleted_at', '>=', $from)->get()->each->restore();
+
+        $this->associatedTourItemsQuery()?->onlyTrashed()->where('deleted_at', '>=', $from)->get()->each->restore();
+
+        $this->associatedRunSheets('trashed')->filter(fn ($rs) => $rs->deleted_at >= $from)->each->restore();
+
+        $this->attendances()->onlyTrashed()->where('deleted_at', '>=', $from)->get()->each->restore();
+    }
+
     /**
-     * Clean up site tours, site tour items, scans, images, runsheet scans, and attendances for this shift.
+     * Permanent clean-up of site tours, site tour items, scans, images, runsheet scans, and attendances for this shift.
      */
     public function deleteAssociatedScansAndTours(): void
     {
         $userId = $this->schedule?->user_id;
 
-        // 1. Delete site tours linked by shift_id
-        $siteTours = SiteTour::where('shift_id', $this->id)->get();
-        foreach ($siteTours as $siteTour) {
-            $siteTour->delete();
+        // 1. Delete site tours linked by shift_id (their items are removed with them)
+        foreach (SiteTour::withTrashed()->where('shift_id', $this->id)->get() as $siteTour) {
+            $siteTour->forceDelete();
         }
 
         // 2. Delete standalone SiteTourItems matching user_id, site_id, and date
-        if ($userId && $this->site_id && $this->date) {
-            $extraItems = SiteTourItem::where('user_id', $userId)
-                ->where('site_id', $this->site_id)
-                ->where('date', $this->date)
-                ->get();
-
-            foreach ($extraItems as $item) {
-                $item->delete();
+        $extra = $this->associatedTourItemsQuery();
+        if ($extra) {
+            foreach ($extra->withTrashed()->get() as $item) {
+                $item->forceDelete();
             }
         }
 
@@ -76,19 +151,11 @@ class Shift extends Model
 
         // 4. Delete RunSheet & RunSheetScan records matching shift_id or user_id/site_id/date
         if ($this->id) {
-            $runSheets = RunSheet::where('shift_id', $this->id)->get();
-            if ($runSheets->isEmpty() && $userId && $this->site_id && $this->date) {
-                $runSheets = RunSheet::where('user_id', $userId)
-                    ->where('site_id', $this->site_id)
-                    ->where('date', $this->date)
-                    ->get();
-            }
-
-            foreach ($runSheets as $rs) {
+            foreach ($this->associatedRunSheets('all') as $rs) {
                 foreach ($rs->scans as $scan) {
                     $scan->delete();
                 }
-                $rs->delete();
+                $rs->forceDelete();
             }
         }
 
@@ -116,7 +183,7 @@ class Shift extends Model
         }
 
         // 6. Delete ShiftAttendance records for this shift
-        $this->attendances()->delete();
+        $this->attendances()->withTrashed()->forceDelete();
     }
 
     /**
@@ -142,7 +209,7 @@ class Shift extends Model
      */
     public function schedule()
     {
-        return $this->belongsTo(Schedule::class);
+        return $this->belongsTo(Schedule::class)->withTrashed();
     }
 
     /**
@@ -150,7 +217,7 @@ class Shift extends Model
      */
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     /**
@@ -158,7 +225,7 @@ class Shift extends Model
      */
     public function weeklyRunSheet()
     {
-        return $this->belongsTo(WeeklyRunSheet::class, 'weekly_run_sheet_id');
+        return $this->belongsTo(WeeklyRunSheet::class, 'weekly_run_sheet_id')->withTrashed();
     }
 
     /**

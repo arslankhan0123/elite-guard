@@ -43,7 +43,7 @@ class RunSheetController extends Controller
             RunSheet::where('user_id', $request->user_id)
                 ->whereBetween('date', [$weekStart, $weekEnd])
                 ->whereNotIn('id', $providedIds)
-                ->delete();
+                ->forceDelete(); // editing the week, not a user delete: no Trash entry
 
             if ($request->has('run_sheets')) {
                 foreach ($request->run_sheets as $rsData) {

@@ -480,6 +480,16 @@
 
 
 
+                        @if(Auth::user()->hasAdminPermission('trash', 'list'))
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle arrow-none" href="{{ route('trash.index') }}"
+                                id="topnav-trash" role="button" aria-haspopup="true" aria-expanded="false">
+                                <i class="icon nav-icon" data-feather="trash-2"></i>
+                                <span data-key="t-trash">Trash</span>
+                            </a>
+                        </li>
+                        @endif
+
                         @if(Auth::user()->hasAdminPermission('site-tours', 'list'))
                         <!-- <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="{{route('sites.tours.all')}}"

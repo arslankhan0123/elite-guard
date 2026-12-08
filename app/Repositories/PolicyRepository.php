@@ -76,12 +76,7 @@ class PolicyRepository
     public function deletePolicy($id)
     {
         $policy = $this->findPolicyById($id);
-        if ($policy->document) {
-            $oldPath = str_replace(url('/'), public_path(), $policy->document);
-            if (file_exists($oldPath)) {
-                @unlink($oldPath);
-            }
-        }
+        // soft delete: the document is kept so the policy can be restored from Trash
         return $policy->delete();
     }
 

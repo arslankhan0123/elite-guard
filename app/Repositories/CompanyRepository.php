@@ -63,9 +63,7 @@ class CompanyRepository
     {
         $company = Company::find($id);
         if ($company) {
-            if ($company->logo) {
-                Storage::disk('public')->delete($company->logo);
-            }
+            // soft delete: the logo is kept so the company can be restored from Trash
             return $company->delete();
         }
         return false;

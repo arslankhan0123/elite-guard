@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SiteTourItem extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'site_tour_id',
         'date',
@@ -30,7 +33,8 @@ class SiteTourItem extends Model
     {
         parent::boot();
 
-        static::deleting(function ($item) {
+        // images / scans are removed only when the item is deleted for good (soft delete keeps them for restore)
+        static::forceDeleting(function ($item) {
             foreach ($item->images as $imageRecord) {
                 Shift::deleteStorageFile($imageRecord->image_path);
                 $imageRecord->delete();
@@ -45,17 +49,17 @@ class SiteTourItem extends Model
 
     public function siteTour()
     {
-        return $this->belongsTo(SiteTour::class);
+        return $this->belongsTo(SiteTour::class)->withTrashed();
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function scans()
