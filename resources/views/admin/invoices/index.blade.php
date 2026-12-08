@@ -14,7 +14,7 @@
         background: #ffffff;
         border: 1px solid #e5e7eb;
         border-radius: 12px;
-        padding: 24px 20px;
+        padding: 10px 12px;
         text-align: center;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
@@ -23,14 +23,14 @@
         box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
     }
     .stat-card .stat-value {
-        font-size: 1.6rem;
+        font-size: 1.2rem;
         font-weight: 700;
-        margin-bottom: 4px;
+        margin-bottom: 0;
     }
     .stat-card .stat-label {
-        font-size: 0.875rem;
+        font-size: 0.8rem;
         font-weight: 600;
-        margin-bottom: 12px;
+        margin-bottom: 2px;
     }
     .stat-card .stat-count {
         font-size: 0.85rem;
@@ -44,7 +44,7 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 12px;
-        margin-bottom: 20px;
+        margin-bottom: 12px;
     }
 
     .status-badge-active {
@@ -70,6 +70,15 @@
         font-size: 0.75rem;
         padding: 4px 10px;
         border-radius: 6px;
+    }
+    .status-badge-waiting {
+        background-color: #fef3c7;
+        color: #d97706;
+        font-weight: 600;
+        font-size: 0.75rem;
+        padding: 4px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
     }
     .status-badge-draft {
         background-color: #f3f4f6;
@@ -109,39 +118,50 @@
     }
 @endphp
 
-<div class="row mb-4">
+<div class="row mb-2">
     <div class="col-12">
-        <div class="card shadow-sm border-0 rounded-3">
-            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-                <h5 class="fw-bold text-dark mb-0">Invoice Stats</h5>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-3 col-sm-6">
+        <div class="card shadow-sm border-0 rounded-3 mb-0">
+            <div class="card-body py-2">
+                <div class="row g-2">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-primary">{{ formatStatAmount($totalInvoicesSum) }}</div>
                             <div class="stat-label text-primary">Total Invoices</div>
                             <div class="stat-count">{{ $totalInvoicesCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
+                        <div class="stat-card">
+                            <div class="stat-value text-info">{{ formatStatAmount($activeSum) }}</div>
+                            <div class="stat-label text-info">Active / Pending</div>
+                            <div class="stat-count">{{ $activeCount }}</div>
+                        </div>
+                    </div>
+                    <div class="col-xl-2 col-md-4 col-sm-6">
+                        <div class="stat-card">
+                            <div class="stat-value text-warning">{{ formatStatAmount($waitingSum) }}</div>
+                            <div class="stat-label text-warning">Waiting For PO</div>
+                            <div class="stat-count">{{ $waitingCount }}</div>
+                        </div>
+                    </div>
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-danger">{{ formatStatAmount($totalOverdueSum) }}</div>
-                            <div class="stat-label text-danger">Total Overdue</div>
+                            <div class="stat-label text-danger">Overdue</div>
                             <div class="stat-count">{{ $totalOverdueCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
-                            <div class="stat-value text-warning">{{ formatStatAmount($paidSum) }}</div>
-                            <div class="stat-label text-warning">Paid</div>
+                            <div class="stat-value text-success">{{ formatStatAmount($paidSum) }}</div>
+                            <div class="stat-label text-success">Paid</div>
                             <div class="stat-count">{{ $paidCount }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-xl-2 col-md-4 col-sm-6">
                         <div class="stat-card">
                             <div class="stat-value text-secondary">{{ formatStatAmount($draftSum) }}</div>
-                            <div class="stat-label text-secondary">Draft Invoices</div>
+                            <div class="stat-label text-secondary">Draft</div>
                             <div class="stat-count">{{ $draftCount }}</div>
                         </div>
                     </div>
@@ -168,23 +188,110 @@
                     </div>
                 @endif
 
-                @if(Auth::user()->hasAdminPermission('invoices', 'create'))
+                @php
+                    $filterKeys = ['search','status','customer_id','company_id','site_id','invoice_from','invoice_to','due_from','due_to','min_amount','max_amount','email_status'];
+                    $activeFilters = collect($filterKeys)->filter(fn ($k) => request()->filled($k))->count();
+                @endphp
                 <div class="invoice-control-bar">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="dropdown d-inline-block">
-                            <button class="btn btn-outline-secondary dropdown-toggle rounded-pill px-3" type="button" id="actionDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                                Action
-                            </button>
-                            <ul class="dropdown-menu" aria-labelledby="actionDropdown">
-                                <li><a class="dropdown-item" href="{{ route('invoices.create') }}">Create Invoice</a></li>
-                            </ul>
-                        </div>
-                        <a href="{{ route('invoices.create') }}" class="btn-create-invoice ms-2">
+                        <button class="btn btn-outline-primary btn-sm rounded-pill px-3" type="button" data-bs-toggle="collapse" data-bs-target="#invoiceFilters" aria-expanded="{{ $activeFilters ? 'true' : 'false' }}" aria-controls="invoiceFilters">
+                            <i class="mdi mdi-filter-variant me-1"></i> Filters
+                            @if($activeFilters)<span class="badge bg-primary ms-1">{{ $activeFilters }}</span>@endif
+                        </button>
+                        @if($activeFilters)
+                        <a href="{{ route('invoices.index') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="mdi mdi-close me-1"></i> Clear</a>
+                        @endif
+                    </div>
+                    @if(Auth::user()->hasAdminPermission('invoices', 'create'))
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="{{ route('invoices.create') }}" class="btn-create-invoice">
                             <i class="fa fa-plus"></i> Create Invoice
                         </a>
                     </div>
+                    @endif
                 </div>
-                @endif
+                <div class="collapse {{ $activeFilters ? 'show' : '' }}" id="invoiceFilters">
+                <form method="GET" action="{{ route('invoices.index') }}" class="border rounded-3 p-2 mb-2" style="background:#f9fafb;">
+                    <div class="row g-2">
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Search</label>
+                            <input type="text" placeholder="Invoice no, title, PO, customer..." name="search" value="{{ request('search') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Status</label>
+                            <select name="status" class="form-select form-select-sm">
+                                <option value="">All statuses</option>
+                                @foreach(['active' => 'Active / Pending', 'waiting_for_po' => 'Waiting For PO', 'overdue' => 'Overdue', 'paid' => 'Paid', 'draft' => 'Draft'] as $val => $label)
+                                    <option value="{{ $val }}" @selected(request('status') === $val)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Customer</label>
+                            <select name="customer_id" class="form-select form-select-sm">
+                                <option value="">All customers</option>
+                                @foreach($filterCustomers as $o)
+                                    <option value="{{ $o->id }}" @selected((string) request('customer_id') === (string) $o->id)>{{ $o->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Company</label>
+                            <select name="company_id" class="form-select form-select-sm">
+                                <option value="">All companies</option>
+                                @foreach($filterCompanies as $o)
+                                    <option value="{{ $o->id }}" @selected((string) request('company_id') === (string) $o->id)>{{ $o->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Site</label>
+                            <select name="site_id" class="form-select form-select-sm">
+                                <option value="">All sites</option>
+                                @foreach($filterSites as $o)
+                                    <option value="{{ $o->id }}" @selected((string) request('site_id') === (string) $o->id)>{{ $o->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Email</label>
+                            <select name="email_status" class="form-select form-select-sm">
+                                <option value="">All</option>
+                                <option value="sent" @selected(request('email_status') === 'sent')>Email sent</option>
+                                <option value="not_sent" @selected(request('email_status') === 'not_sent')>Not sent</option>
+                            </select>
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Invoice date - from</label>
+                            <input type="date" name="invoice_from" value="{{ request('invoice_from') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Invoice date - to</label>
+                            <input type="date" name="invoice_to" value="{{ request('invoice_to') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Due date - from</label>
+                            <input type="date" name="due_from" value="{{ request('due_from') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Due date - to</label>
+                            <input type="date" name="due_to" value="{{ request('due_to') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Min total ($)</label>
+                            <input type="number" step="0.01" min="0" name="min_amount" value="{{ request('min_amount') }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-xl-3 col-md-4 col-sm-6">
+                            <label class="form-label small mb-1">Max total ($)</label>
+                            <input type="number" step="0.01" min="0" name="max_amount" value="{{ request('max_amount') }}" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mt-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-filter me-1"></i> Apply</button>
+                        <a href="{{ route('invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="mdi mdi-refresh me-1"></i> Reset</a>
+                    </div>
+                </form>
+                </div>
 
                 <div class="table-responsive">
                     <table id="custom-table" class="table table-hover align-middle">
@@ -198,6 +305,7 @@
                                 <th>Amount Due</th>
                                 <th>Due Date</th>
                                 <th>Status</th>
+                                <th>Last Email</th>
                                 <th width="80">Actions</th>
                             </tr>
                         </thead>
@@ -228,8 +336,21 @@
                                         <span class="status-badge-draft">Draft</span>
                                     @elseif($st === 'overdue')
                                         <span class="status-badge-overdue">Overdue</span>
+                                    @elseif($st === 'waiting_for_po')
+                                        <span class="status-badge-waiting">Waiting For PO</span>
                                     @else
                                         <span class="status-badge-active">Active</span>
+                                    @endif
+                                </td>
+                                <td data-order="{{ $invoice->last_emailed_at?->timestamp ?? 0 }}">
+                                    @if($invoice->last_emailed_at)
+                                        <span class="text-success fw-semibold"><i class="mdi mdi-email-check-outline me-1"></i>Sent</span>
+                                        <div class="small">{{ $invoice->last_emailed_at->format('M d, Y h:i A') }}</div>
+                                        @if($invoice->last_emailed_to)
+                                            <div class="small text-muted">{{ $invoice->last_emailed_to }}</div>
+                                        @endif
+                                    @else
+                                        <span class="badge bg-light text-muted border"><i class="mdi mdi-email-off-outline me-1"></i>Not sent</span>
                                     @endif
                                 </td>
                                 <td>
@@ -249,6 +370,14 @@
                                                 <i data-feather="mail" style="width: 14px; height: 14px;"></i>
                                             </button>
                                         </a>
+                                        @endif
+                                        @if(Auth::user()->hasAdminPermission('invoices', 'create'))
+                                        <form method="POST" action="{{ route('invoices.duplicateCreate', $invoice->id) }}" class="d-inline me-2" onsubmit="return confirm('Create a duplicate of invoice {{ $invoice->invoice_number }}?')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-warning d-flex align-items-center justify-content-center" style="width: 1.875rem; height: 1.875rem; padding: 0; border-radius: 7px;" data-bs-toggle="tooltip" title="Duplicate Invoice">
+                                                <i data-feather="copy" style="width: 14px; height: 14px; color:#fff;"></i>
+                                            </button>
+                                        </form>
                                         @endif
                                         @if(Auth::user()->hasAdminPermission('invoices', 'update'))
                                         <a class="text-decoration-none me-2 text-dark ml-1" href="{{ route('invoices.edit', $invoice->id) }}" data-bs-toggle="tooltip" title="Edit Invoice">
@@ -280,7 +409,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="9" class="text-center py-4 text-muted">
+                                <td colspan="10" class="text-center py-4 text-muted">
                                     <i class="fa fa-file-invoice fa-2x mb-2 d-block text-secondary"></i>
                                     No invoices found. <a href="{{ route('invoices.create') }}">Create your first invoice</a>.
                                 </td>

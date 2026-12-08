@@ -126,7 +126,7 @@
     }
 
     #notificationList {
-        max-height: 230px;
+        max-height: 360px;
         overflow-y: auto;
         overflow-x: hidden;
     }
@@ -191,49 +191,6 @@
         </div>
 
         <div class="d-flex align-items-center">
-
-            {{-- ─── Notification Bell ─────────────────────────── --}}
-            <div class="d-inline-block me-2 position-relative" id="notif-bell-wrapper">
-                <button type="button" class="btn header-item position-relative px-3"
-                    id="notif-bell-btn"
-                    style="background:transparent;border:none;color:inherit;">
-                    <i class="fa fa-bell fs-5" style="opacity:0.75;"></i>
-                    <span id="notif-badge"
-                        class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                        style="font-size:0.6rem;min-width:18px;display:none;">0</span>
-                </button>
-
-                <div class="shadow-lg border-0 p-0"
-                    id="notif-dropdown"
-                    style="display:none;position:fixed;z-index:9999;border-radius:12px;overflow:hidden;background:#fff;">
-                    {{-- Header --}}
-                    <div class="d-flex align-items-center justify-content-between px-3 py-2"
-                        style="background:#4f46e5;color:#fff;">
-                        <span class="fw-semibold" style="font-size:0.9rem;">
-                            <i class="fa fa-bell me-1"></i> Notifications
-                            <span id="notif-header-count" class="badge bg-white text-primary ms-1" style="font-size:0.65rem;">0</span>
-                        </span>
-                        <button class="btn btn-sm px-2 py-0 text-white" id="notif-mark-all-read"
-                            style="background:rgba(255,255,255,0.15);border:none;font-size:0.75rem;border-radius:6px;">
-                            Mark all read
-                        </button>
-                    </div>
-
-                    {{-- List --}}
-                    <ul class="list-unstyled mb-0" id="notificationList"
-                        style="max-height:320px;overflow-y:auto;overflow-x:hidden;">
-                        <li class="text-center text-muted py-4" id="notif-empty" style="font-size:0.85rem;">
-                            <i class="fa fa-check-circle me-1 text-success"></i> All caught up!
-                        </li>
-                    </ul>
-
-                    {{-- Footer --}}
-                    <div class="border-top text-center py-2" style="background:#f8fafc;">
-                        <span style="font-size:0.75rem;color:#9ca3af;">Showing latest 50 notifications</span>
-                    </div>
-                </div>
-            </div>
-            {{-- ─────────────────────────────────────────────────── --}}
 
             <div class="dropdown d-inline-block">
                 <button type="button" class="btn header-item user text-start d-flex align-items-center"
@@ -481,13 +438,13 @@
 
 
                         @if(Auth::user()->hasAdminPermission('trash', 'list'))
-                        <li class="nav-item dropdown">
+                        <!-- <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="{{ route('trash.index') }}"
                                 id="topnav-trash" role="button" aria-haspopup="true" aria-expanded="false">
                                 <i class="icon nav-icon" data-feather="trash-2"></i>
                                 <span data-key="t-trash">Trash</span>
                             </a>
-                        </li>
+                        </li> -->
                         @endif
 
                         @if(Auth::user()->hasAdminPermission('site-tours', 'list'))
@@ -696,7 +653,7 @@
     'use strict';
 
     // ── Notification Bell JS ─────────────────────────────────────────────
-    const POLL_INTERVAL = 60000; // poll every 60s
+    const POLL_INTERVAL = 10000; // realtime: poll every 10s
 
     function timeAgo(dateStr) {
         const d = new Date(dateStr);
@@ -748,7 +705,7 @@
                     <div style="flex-shrink:0;width:34px;height:34px;border-radius:50%;
                         background:${isRead ? '#e5e7eb' : '#4f46e5'};
                         display:flex;align-items:center;justify-content:center;margin-top:2px;">
-                        <i class="fa fa-bell" style="font-size:14px;color:${isRead ? '#9ca3af' : '#fff'};"></i>
+                        <i class="mdi mdi-bell" style="font-size:16px;color:${isRead ? '#9ca3af' : '#fff'};"></i>
                     </div>
                     <div style="flex:1;min-width:0;">
                         <div style="font-size:0.82rem;font-weight:${isRead ? '400' : '600'};color:#111827;
@@ -787,7 +744,7 @@
     }
 
     function fetchNotifications() {
-        fetch('/notifications')
+        fetch('/notifications?limit=10')
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) { if (data) renderNotifications(data); })
             .catch(function () {});

@@ -53,5 +53,15 @@ class InvoiceMailSender
             $message->cc($ccEmails);
         }
         $message->send((new InvoiceMail($invoice))->from($fromAddress, $fromName));
+
+        // Remember when (and to whom) this invoice was last emailed.
+        try {
+            $invoice->forceFill([
+                'last_emailed_at' => now(),
+                'last_emailed_to' => $recipientEmail,
+            ])->saveQuietly();
+        } catch (\Throwable $e) {
+            logger()->warning('Could not save invoice email log: ' . $e->getMessage());
+        }
     }
 }

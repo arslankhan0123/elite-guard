@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\NfcTag;
 use App\Models\Site;
 use App\Repositories\NfcTagsRepository;
 use Illuminate\Http\Request;
@@ -119,6 +120,27 @@ class NfcTagController extends Controller
         $this->nfcTagsRepo->deleteNfcTag($nfc_id);
 
         return redirect()->route('nfc.index')->with('success', 'NFC Tag deleted successfully.');
+    }
+
+    /** Saves the drag & drop order of a site's check points (first id = first position). */
+    public function updateOrder(Request $request)
+    {
+        $data = $request->validate([
+            'site_id' => 'required|integer|exists:sites,id',
+            'order'   => 'required|array|min:1',
+            'order.*' => 'integer',
+        ]);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            foreach (array_values($data['order']) as $index => $id) {
+                NfcTag::where('site_id', $data['site_id'])->where('id', $id)->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Check point order saved.',
+        ]);
     }
 
     public function deleteAjax($nfc_id)

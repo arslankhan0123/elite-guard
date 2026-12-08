@@ -366,11 +366,18 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
     })->name('daily-tours.index');
 
     // ─── Admin Notifications ────────────────────────────────────────
-    Route::get('/notifications', function () {
-        $notifications = \App\Models\AdminNotification::orderByDesc('created_at')->take(50)->get();
+    Route::get('/notifications', function (\Illuminate\Http\Request $request) {
+        $limit = max(1, min((int) $request->query('limit', 50), 100));
+        $notifications = \App\Models\AdminNotification::orderByDesc('created_at')->take($limit)->get();
         $unreadCount   = \App\Models\AdminNotification::whereNull('read_at')->count();
         return response()->json(['notifications' => $notifications, 'unread_count' => $unreadCount]);
     });
+
+    Route::get('/notifications/all', function () {
+        $notifications = \App\Models\AdminNotification::orderByDesc('created_at')->paginate(50);
+        $unreadCount   = \App\Models\AdminNotification::whereNull('read_at')->count();
+        return view('admin.notifications.index', compact('notifications', 'unreadCount'));
+    })->name('notifications.all');
 
     Route::post('/notifications/{id}/read', function ($id) {
         $n = \App\Models\AdminNotification::findOrFail($id);
@@ -420,7 +427,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             ->get();
 
         foreach ($tourItems as $item) {
-            $siteTags = \App\Models\NfcTag::where('site_id', $item->site_id)->get();
+            $siteTags = \App\Models\NfcTag::where('site_id', $item->site_id)->ordered()->get();
             $tourTagIds = $item->siteTour?->tags;
             $requiredTags = !empty($tourTagIds) && is_array($tourTagIds) 
                 ? $siteTags->whereIn('id', $tourTagIds) 
@@ -994,6 +1001,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/edit/{nfc_id}', [NfcTagController::class, 'edit'])->name('nfc.edit');
         Route::post('/update/{nfc_id}', [NfcTagController::class, 'update'])->name('nfc.update');
         Route::post('/update-ajax/{nfc_id}', [NfcTagController::class, 'updateAjax'])->name('nfc.updateAjax');
+        Route::post('/update-order', [NfcTagController::class, 'updateOrder'])->name('nfc.update-order');
         Route::get('/delete/{nfc_id}', [NfcTagController::class, 'delete'])->name('nfc.delete');
         Route::delete('/delete-ajax/{nfc_id}', [NfcTagController::class, 'deleteAjax'])->name('nfc.deleteAjax');
     });
@@ -1168,6 +1176,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/show/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('/edit/{id}', [InvoiceController::class, 'edit'])->name('invoices.edit');
         Route::post('/update/{id}', [InvoiceController::class, 'update'])->name('invoices.update');
+        Route::post('/duplicate/{id}', [InvoiceController::class, 'duplicate'])->name('invoices.duplicateCreate');
         Route::get('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoices.delete');
         Route::get('/download-pdf/{id}', [InvoiceController::class, 'downloadPdf'])->name('invoices.downloadPdf');
         Route::get('/send-email/{id}', [InvoiceController::class, 'sendEmail'])->name('invoices.sendEmail');

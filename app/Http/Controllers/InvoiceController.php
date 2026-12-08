@@ -40,11 +40,51 @@ class InvoiceController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->company_id);
+        }
+
+        if ($request->filled('site_id')) {
+            $query->where('site_id', $request->site_id);
+        }
+
+        if ($request->filled('invoice_from')) {
+            $query->whereDate('invoice_date', '>=', $request->invoice_from);
+        }
+        if ($request->filled('invoice_to')) {
+            $query->whereDate('invoice_date', '<=', $request->invoice_to);
+        }
+
+        if ($request->filled('due_from')) {
+            $query->whereDate('due_date', '>=', $request->due_from);
+        }
+        if ($request->filled('due_to')) {
+            $query->whereDate('due_date', '<=', $request->due_to);
+        }
+
+        if ($request->filled('min_amount')) {
+            $query->where('total', '>=', (float) $request->min_amount);
+        }
+        if ($request->filled('max_amount')) {
+            $query->where('total', '<=', (float) $request->max_amount);
+        }
+
+        if ($request->input('email_status') === 'sent') {
+            $query->whereNotNull('last_emailed_at');
+        } elseif ($request->input('email_status') === 'not_sent') {
+            $query->whereNull('last_emailed_at');
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('invoice_number', 'like', "%{$search}%")
                   ->orWhere('title', 'like', "%{$search}%")
+                  ->orWhere('po_so_number', 'like', "%{$search}%")
                   ->orWhereHas('company', function ($c) use ($search) {
                       $c->where('name', 'like', "%{$search}%");
                   })->orWhereHas('customer', function ($c) use ($search) {
@@ -52,6 +92,11 @@ class InvoiceController extends Controller
                   });
             });
         }
+
+        $filterCustomers = Customer::orderBy('name', 'asc')->get(['id', 'name']);
+        $filterCompanies = Company::orderBy('name', 'asc')->get(['id', 'name']);
+        $filterSites = Site::when($request->filled('company_id'), fn ($q) => $q->where('company_id', $request->company_id))
+            ->orderBy('name', 'asc')->get(['id', 'name']);
 
         $invoices = $query->get();
 
@@ -68,6 +113,12 @@ class InvoiceController extends Controller
         $draftCount = Invoice::where('status', 'draft')->count();
         $draftSum = Invoice::where('status', 'draft')->sum('total');
 
+        $activeCount = Invoice::where('status', 'active')->count();
+        $activeSum = Invoice::where('status', 'active')->sum('amount_due');
+
+        $waitingCount = Invoice::where('status', 'waiting_for_po')->count();
+        $waitingSum = Invoice::where('status', 'waiting_for_po')->sum('amount_due');
+
         return view('admin.invoices.index', compact(
             'invoices',
             'totalInvoicesCount',
@@ -77,7 +128,14 @@ class InvoiceController extends Controller
             'paidCount',
             'paidSum',
             'draftCount',
-            'draftSum'
+            'draftSum',
+            'activeCount',
+            'activeSum',
+            'waitingCount',
+            'waitingSum',
+            'filterCustomers',
+            'filterCompanies',
+            'filterSites'
         ));
     }
 
@@ -427,6 +485,56 @@ class InvoiceController extends Controller
         } catch (\Exception $e) {
             logger()->error('Failed to send invoice email: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Failed to send email to ' . $recipientEmail . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Create an independent copy of an invoice (new number, new dates, own copies of the items).
+     */
+    public function duplicate($id)
+    {
+        $source = Invoice::with('items')->findOrFail($id);
+
+        DB::beginTransaction();
+        try {
+            $today = \Carbon\Carbon::today();
+            $termDays = 0;
+            if ($source->invoice_date && $source->due_date) {
+                $termDays = max(0, (int) $source->invoice_date->diffInDays($source->due_date, false));
+            }
+            $dueDate = $today->copy()->addDays($termDays);
+
+            $copy = Invoice::create([
+                'invoice_number' => Invoice::generateNextInvoiceNumber($source->company?->name),
+                'title'          => $source->title,
+                'summary'        => $source->summary,
+                'company_id'     => $source->company_id,
+                'customer_id'    => $source->customer_id,
+                'site_id'        => $source->site_id,
+                'invoice_date'   => $today,
+                'due_date'       => $dueDate,
+                'po_so_number'   => $source->po_so_number,
+                'subtotal'       => $source->subtotal,
+                'tax_total'      => $source->tax_total,
+                'total'          => $source->total,
+                'amount_due'     => $source->total,
+                'notes'          => $source->notes,
+                'status'         => 'active',
+            ]);
+
+            foreach ($source->items as $item) {
+                $copy->items()->create($item->only([
+                    'product_service', 'description', 'uom', 'quantity', 'rate', 'tax', 'tax_rate', 'amount',
+                ]));
+            }
+
+            DB::commit();
+
+            return redirect()->route('invoices.index')
+                ->with('success', 'Invoice duplicated as ' . $copy->invoice_number . '. You can edit its dates or items now.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->route('invoices.index')->with('error', 'Error duplicating invoice: ' . $e->getMessage());
         }
     }
 

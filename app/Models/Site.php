@@ -45,7 +45,7 @@ class Site extends Model
 
     public function nfcTags()
     {
-        return $this->hasMany(NfcTag::class);
+        return $this->hasMany(NfcTag::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function users()

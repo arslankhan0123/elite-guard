@@ -139,7 +139,7 @@ class ChronologicalReportController extends Controller
         }
 
         foreach ($tourItems as $item) {
-            $siteTags = \App\Models\NfcTag::where('site_id', $item->site_id)->get();
+            $siteTags = \App\Models\NfcTag::where('site_id', $item->site_id)->ordered()->get();
             $tourTagIds = $item->siteTour?->tags;
             $requiredTags = !empty($tourTagIds) && is_array($tourTagIds) 
                 ? $siteTags->whereIn('id', $tourTagIds) 

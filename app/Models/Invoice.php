@@ -27,6 +27,8 @@ class Invoice extends Model
         'amount_due',
         'notes',
         'status',
+        'last_emailed_at',
+        'last_emailed_to',
     ];
 
     protected $casts = [
@@ -36,6 +38,7 @@ class Invoice extends Model
         'tax_total' => 'decimal:2',
         'total' => 'decimal:2',
         'amount_due' => 'decimal:2',
+        'last_emailed_at' => 'datetime',
     ];
 
     public function getCalculatedStatusAttribute(): string
