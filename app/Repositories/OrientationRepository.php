@@ -148,12 +148,7 @@ class OrientationRepository
     public function deleteOrientation($id)
     {
         $orientation = $this->findOrientationById($id);
-        if ($orientation->document) {
-            $oldPath = str_replace(url('/'), public_path(), $orientation->document);
-            if (file_exists($oldPath)) {
-                @unlink($oldPath);
-            }
-        }
+        // soft delete: the document is kept so the orientation can be restored from Trash
         return $orientation->delete();
     }
 

@@ -16,6 +16,6 @@ class DailyVehicleChecklistImage extends Model
 
     public function checklist()
     {
-        return $this->belongsTo(DailyVehicleChecklist::class, 'daily_vehicle_checklist_id');
+        return $this->belongsTo(DailyVehicleChecklist::class, 'daily_vehicle_checklist_id')->withTrashed();
     }
 }

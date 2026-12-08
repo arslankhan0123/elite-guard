@@ -392,15 +392,12 @@ class EmployeeController extends Controller
         $user = $employee->user;
         
         DB::transaction(function () use ($employee, $user) {
-            // Use CommonTrait to delete all associated physical documents
-            $this->DeleteEmployeeDocuments($user);
-
-            // Delete DB records
+            // Soft delete: documents are kept and removed only when deleted permanently from Trash.
             $employee->delete();
-            $user->delete();
+            $user?->delete(); // the employee can no longer log in
         });
 
-        return redirect()->route('employees.index')->with('success', 'Employee and associated documents deleted successfully!');
+        return redirect()->route('employees.index')->with('success', 'Employee moved to Trash. You can restore or permanently delete it from the Trash page.');
     }
 
     private function validatedAdminPermissions(Request $request): array

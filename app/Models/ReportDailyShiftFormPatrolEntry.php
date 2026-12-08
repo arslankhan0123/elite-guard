@@ -17,6 +17,6 @@ class ReportDailyShiftFormPatrolEntry extends Model
 
     public function reportDailyShiftForm()
     {
-        return $this->belongsTo(ReportDailyShiftForm::class);
+        return $this->belongsTo(ReportDailyShiftForm::class)->withTrashed();
     }
 }

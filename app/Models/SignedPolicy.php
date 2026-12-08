@@ -22,7 +22,7 @@ class SignedPolicy extends Model
      */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**
@@ -30,6 +30,6 @@ class SignedPolicy extends Model
      */
     public function policy()
     {
-        return $this->belongsTo(Policy::class);
+        return $this->belongsTo(Policy::class)->withTrashed();
     }
 }

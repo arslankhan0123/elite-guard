@@ -398,41 +398,16 @@ class ChronologicalReportController extends Controller
 
     private function deleteOneTourItem($type, $id, $date, $userId = null)
     {
-        if ($type === 'Site Tour') {
-            $item = \App\Models\SiteTourItem::find($id);
-            if ($item) {
-                foreach ($item->scans as $scan) {
-                    $this->deletePhysicalImage($scan->image);
-                    $scan->delete();
-                }
-                foreach ($item->images as $tourImg) {
-                    $this->deletePhysicalImage($tourImg->image_path);
-                    $tourImg->delete();
-                }
-                $item->delete();
-            }
-        } elseif ($type === 'Runsheet Tour') {
-            $item = \App\Models\RunSheet::find($id);
-            if ($item) {
-                foreach ($item->scans as $scan) {
-                    $this->deletePhysicalImage($scan->image ?? null);
-                    $scan->delete();
-                }
-                foreach ($item->images as $tourImg) {
-                    $this->deletePhysicalImage($tourImg->image_path);
-                    $tourImg->delete();
-                }
-                $item->delete();
-            }
-        } elseif ($type === 'Site Checkpoints Tour') {
-            $item = \App\Models\SiteItem::find($id);
-            if ($item) {
-                foreach ($item->scans as $scan) {
-                    $this->deletePhysicalImage($scan->image);
-                    $scan->delete();
-                }
-                $item->delete();
-            }
+        // soft delete: scans / images are kept until deleted permanently from Trash
+        $model = match ($type) {
+            'Site Tour'              => \App\Models\SiteTourItem::class,
+            'Runsheet Tour'          => \App\Models\RunSheet::class,
+            'Site Checkpoints Tour'  => \App\Models\SiteItem::class,
+            default                  => null,
+        };
+
+        if ($model) {
+            $model::find($id)?->delete();
         }
     }
 

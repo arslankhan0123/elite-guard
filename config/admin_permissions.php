@@ -8,6 +8,8 @@ return [
         'schedule-next'     => ['list'],
         'schedule-filters'  => ['list'],
         'inventory'         => ['list'],
+        // Trash: Listing = see deleted records, Update = restore, Delete = delete permanently
+        'trash'             => ['list', 'update', 'delete'],
     ],
     'modules' => [
         'dashboard' => 'Dashboard',
@@ -47,5 +49,6 @@ return [
         'cities'     => 'Inventory: City',
         'uniforms'   => 'Inventory: Uniform',
         'uniform-assignments' => 'Inventory: Uniform Assignments',
+        'trash'      => 'Trash (Deleted Records: view / restore / delete permanently)',
     ],
 ];

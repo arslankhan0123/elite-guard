@@ -133,9 +133,7 @@ class DispatchController extends Controller
     public function destroy($id)
     {
         $dispatch = Dispatch::findOrFail($id);
-        if ($dispatch->attachment_path) {
-            Storage::disk('public')->delete($dispatch->attachment_path);
-        }
+        // soft delete: the attachment is kept until the task is deleted permanently from Trash
         $dispatch->delete();
 
         return redirect()->route('dispatches.index')->with('success', 'Dispatch Task deleted successfully.');

@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ShiftAdjustmentForm extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -71,26 +73,26 @@ class ShiftAdjustmentForm extends Model
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function currentSupervisor()
     {
-        return $this->belongsTo(User::class, 'current_supervisor_id');
+        return $this->belongsTo(User::class, 'current_supervisor_id')->withTrashed();
     }
 
     public function supervisor()
     {
-        return $this->belongsTo(User::class, 'supervisor_id');
+        return $this->belongsTo(User::class, 'supervisor_id')->withTrashed();
     }
 
     public function approvingSupervisor()
     {
-        return $this->belongsTo(User::class, 'approving_supervisor_id');
+        return $this->belongsTo(User::class, 'approving_supervisor_id')->withTrashed();
     }
 }

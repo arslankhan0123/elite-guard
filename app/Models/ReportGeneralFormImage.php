@@ -17,6 +17,6 @@ class ReportGeneralFormImage extends Model
 
     public function reportGeneralForm()
     {
-        return $this->belongsTo(ReportGeneralForm::class);
+        return $this->belongsTo(ReportGeneralForm::class)->withTrashed();
     }
 }

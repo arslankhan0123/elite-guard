@@ -134,13 +134,7 @@ class TaxDocumentController extends Controller
     {
         $taxDoc = TaxDocument::findOrFail($id);
 
-        $baseUrl = rtrim(config('app.url'), '/');
-        $relativePath = ltrim(str_replace($baseUrl, '', $taxDoc->file_path), '/');
-        $fullPath = public_path($relativePath);
-        if (File::exists($fullPath)) {
-            File::delete($fullPath);
-        }
-
+        // soft delete: the file is kept until the document is deleted permanently from Trash
         $taxDoc->delete();
 
         return redirect()->route('tax-docs.index')->with('success', 'Tax document deleted successfully!');

@@ -219,21 +219,9 @@ class UnifiedReportController extends Controller
     public function destroy($type, $id)
     {
         $report = $this->getReportInstance($type, $id);
-        $files = $this->reportFiles($report);
 
-        DB::transaction(function () use ($report) {
-            foreach (['images', 'issueImages', 'patrolLogs', 'patrolEntries'] as $relation) {
-                if ($report->relationLoaded($relation)) {
-                    $report->getRelation($relation)->each->delete();
-                }
-            }
-
-            $report->delete();
-        });
-
-        foreach ($files as $file) {
-            File::delete($file);
-        }
+        // soft delete: images / files are kept until the report is deleted permanently from Trash
+        $report->delete();
 
         return redirect()->route('reports.all', ['type' => $type])
             ->with('success', ucwords(str_replace('-', ' ', $type)) . ' deleted successfully!');
@@ -252,21 +240,9 @@ class UnifiedReportController extends Controller
         foreach ($ids as $id) {
             try {
                 $report = $this->getReportInstance($type, $id);
-                $files = $this->reportFiles($report);
 
-                DB::transaction(function () use ($report) {
-                    foreach (['images', 'issueImages', 'patrolLogs', 'patrolEntries'] as $relation) {
-                        if ($report->relationLoaded($relation)) {
-                            $report->getRelation($relation)->each->delete();
-                        }
-                    }
-
-                    $report->delete();
-                });
-
-                foreach ($files as $file) {
-                    File::delete($file);
-                }
+                // soft delete: images / files are kept until deleted permanently from Trash
+                $report->delete();
 
                 $deletedCount++;
             } catch (\Exception $e) {

@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class SiteTour extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'site_id',
@@ -42,20 +44,39 @@ class SiteTour extends Model
         parent::boot();
 
         static::deleting(function ($siteTour) {
-            foreach ($siteTour->items as $item) {
-                $item->delete();
+            if ($siteTour->isForceDeleting()) {
+                // permanent delete: tour items (with their scans / images) go too
+                foreach ($siteTour->items()->withTrashed()->get() as $item) {
+                    $item->forceDelete();
+                }
+            } else {
+                // soft delete: the tour items go to Trash with it
+                foreach ($siteTour->items()->get() as $item) {
+                    $item->delete();
+                }
             }
+        });
+
+        static::restoring(function ($siteTour) {
+            if (! $siteTour->deleted_at) {
+                return;
+            }
+
+            $siteTour->items()->onlyTrashed()
+                ->where('deleted_at', '>=', $siteTour->deleted_at->copy()->subMinute())
+                ->get()
+                ->each->restore();
         });
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function items()
@@ -65,6 +86,6 @@ class SiteTour extends Model
 
     public function shift()
     {
-        return $this->belongsTo(Shift::class);
+        return $this->belongsTo(Shift::class)->withTrashed();
     }
 }

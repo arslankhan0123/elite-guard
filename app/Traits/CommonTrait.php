@@ -208,7 +208,7 @@ trait CommonTrait
             ) {
                 unset($intendedItems[$key]);
             } else {
-                $existingItem->delete();
+                $existingItem->forceDelete(); // schedule edit, not a user delete: no Trash entry
             }
         }
 

@@ -16,6 +16,6 @@ class ReportIncidentFormImage extends Model
 
     public function reportIncidentForm()
     {
-        return $this->belongsTo(ReportIncidentForm::class);
+        return $this->belongsTo(ReportIncidentForm::class)->withTrashed();
     }
 }

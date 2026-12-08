@@ -21,7 +21,7 @@ class OpenShiftClaim extends Model
      */
     public function openShift()
     {
-        return $this->belongsTo(OpenShift::class);
+        return $this->belongsTo(OpenShift::class)->withTrashed();
     }
 
     /**
@@ -29,6 +29,6 @@ class OpenShiftClaim extends Model
      */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 }

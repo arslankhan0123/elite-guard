@@ -222,7 +222,7 @@ class ScheduleController extends Controller
             // Clear existing shifts that were NOT provided in the request (calling delete() on each to trigger boot deleting hook)
             $removedShifts = $schedule->shifts()->whereNotIn('id', $providedIds)->get();
             foreach ($removedShifts as $removedShift) {
-                $removedShift->delete();
+                $removedShift->forceDelete(); // editing a schedule, not deleting it: no Trash entry
             }
 
             if ($request->has('shifts')) {
@@ -465,7 +465,7 @@ class ScheduleController extends Controller
             ) {
                 unset($intendedItems[$key]);
             } else {
-                $existingItem->delete();
+                $existingItem->forceDelete(); // schedule edit, not a user delete: no Trash entry
             }
         }
 

@@ -20,12 +20,12 @@ class WeeklyRunSheetEntry extends Model
 
     public function runSheet()
     {
-        return $this->belongsTo(WeeklyRunSheet::class, 'weekly_run_sheet_id');
+        return $this->belongsTo(WeeklyRunSheet::class, 'weekly_run_sheet_id')->withTrashed();
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function scans()

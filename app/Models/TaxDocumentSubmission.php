@@ -19,11 +19,11 @@ class TaxDocumentSubmission extends Model
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function taxDocument()
     {
-        return $this->belongsTo(TaxDocument::class);
+        return $this->belongsTo(TaxDocument::class)->withTrashed();
     }
 }

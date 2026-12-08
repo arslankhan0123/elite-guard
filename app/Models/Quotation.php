@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Quotation extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public const STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'];
 
@@ -53,17 +55,17 @@ class Quotation extends Model
 
     public function company()
     {
-        return $this->belongsTo(Company::class);
+        return $this->belongsTo(Company::class)->withTrashed();
     }
 
     public function customer()
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class)->withTrashed();
     }
 
     public function site()
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withTrashed();
     }
 
     public function items()
@@ -79,7 +81,7 @@ class Quotation extends Model
         $initials = $companyName ? Invoice::generateInitials($companyName) : 'GEN';
         $prefix   = 'QT/' . $initials . '/';
 
-        $latest = self::where('quotation_number', 'like', $prefix . '%')
+        $latest = self::withTrashed()->where('quotation_number', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
             ->first();
 
