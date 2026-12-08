@@ -471,24 +471,19 @@
             li.style.cssText = 'cursor:pointer;transition:background 0.15s;';
             if (!isRead) li.style.background = '#f0f4ff';
             li.innerHTML = `
-                <div class="d-flex align-items-start px-3 py-2 gap-2">
-                    <div style="flex-shrink:0;width:34px;height:34px;border-radius:50%;
+                <div class="d-flex align-items-center px-3 gap-2" style="padding-top:5px;padding-bottom:5px;">
+                    <div style="flex-shrink:0;width:22px;height:22px;border-radius:50%;
                         background:${isRead ? '#e5e7eb' : '#4f46e5'};
-                        display:flex;align-items:center;justify-content:center;margin-top:2px;">
-                        <i class="mdi mdi-bell" style="font-size:16px;color:${isRead ? '#9ca3af' : '#fff'};"></i>
+                        display:flex;align-items:center;justify-content:center;">
+                        <i class="mdi mdi-bell" style="font-size:12px;color:${isRead ? '#9ca3af' : '#fff'};"></i>
                     </div>
-                    <div style="flex:1;min-width:0;">
-                        <div style="font-size:0.82rem;font-weight:${isRead ? '400' : '600'};color:#111827;
-                            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            ${n.title}
-                        </div>
-                        <div style="font-size:0.75rem;color:#6b7280;margin-top:2px;line-height:1.4;">
-                            ${n.message}
-                        </div>
-                        <div style="font-size:0.68rem;color:#9ca3af;margin-top:4px;">
-                            ${timeAgo(n.created_at)}
-                            ${!isRead ? '<span class="badge bg-primary ms-1" style="font-size:0.55rem;">New</span>' : ''}
-                        </div>
+                    <div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;">
+                        <span style="font-size:0.8rem;font-weight:${isRead ? '400' : '600'};color:#111827;">${n.title}</span>
+                        <span style="font-size:0.74rem;color:#6b7280;margin-left:6px;">${n.message}</span>
+                    </div>
+                    <div style="flex-shrink:0;font-size:0.68rem;color:#9ca3af;white-space:nowrap;">
+                        ${timeAgo(n.created_at)}
+                        ${!isRead ? '<span class="badge bg-primary ms-1" style="font-size:0.55rem;">New</span>' : ''}
                     </div>
                 </div>`;
 
