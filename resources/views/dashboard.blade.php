@@ -332,7 +332,8 @@
     .p-wrapper .table .badge { padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; }
     .radial-progress { width: 34px; height: 34px; }
     .radial-progress-inner { width: 26px; height: 26px; font-size: 0.6rem; }
-    .p-wrapper #notificationList { max-height: 200px !important; }
+    .p-wrapper #notificationList { max-height: 190px !important; overflow-y: auto !important; }
+    .p-wrapper .notif-card, .p-wrapper .notif-card .card-body { overflow: hidden; height: auto !important; }
     #notificationList > li { margin: 0; }
     #notificationList #notif-empty { padding: 0.5rem 0 !important; }
     .p-wrapper .notif-card .card-header { padding-top: 0.6rem !important; padding-bottom: 0.4rem !important; }
