@@ -154,6 +154,288 @@
         flex-wrap: nowrap;
     } */
 </style>
+<style>
+    /* ───────── Sidebar navigation (replaces the old horizontal top menu) ─────────
+       The menu markup below is unchanged (commented items stay commented);
+       only the layout/design is turned into a dark left sidebar with the logo on top. */
+    :root {
+        --eg-sidebar-w: 248px;
+        --eg-topbar-h: 70px;
+        --eg-side-bg-top: #14133b;
+        --eg-side-bg-bottom: #1f1d5c;
+        --eg-side-text: #c4c7ea;
+        --eg-side-accent: #6366f1;
+    }
+
+    /* ---- sidebar panel ---- */
+    body[data-layout="horizontal"] #page-topbar .topnav {
+        position: fixed !important;
+        top: var(--eg-topbar-h);
+        left: 0;
+        bottom: auto;
+        right: auto !important;
+        width: var(--eg-sidebar-w);
+        height: calc(100vh - var(--eg-topbar-h)) !important;
+        height: calc(100dvh - var(--eg-topbar-h)) !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 6px 0 14px !important;
+        background: linear-gradient(180deg, var(--eg-side-bg-top) 0%, var(--eg-side-bg-bottom) 100%) !important;
+        border: 0 !important;
+        box-shadow: 4px 0 18px rgba(15, 23, 42, 0.12) !important;
+        overflow-y: auto;
+        overflow-x: hidden;
+        z-index: 1002;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+    }
+
+    #page-topbar .topnav::-webkit-scrollbar { width: 6px; }
+    #page-topbar .topnav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 6px; }
+
+    #page-topbar .topnav .container-fluid {
+        max-width: none;
+        padding: 0 12px;
+    }
+
+    #page-topbar .topnav .topnav-menu {
+        display: block;
+        padding: 0;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .topnav-menu .navbar-nav {
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        align-items: stretch;
+        width: 100%;
+        gap: 3px;
+    }
+
+    #page-topbar .topnav .topnav-menu .nav-item {
+        position: static;
+        width: 100%;
+        flex: none;
+    }
+
+    /* ---- top level links ---- */
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+        font-size: 0.86rem !important;
+        font-weight: 500;
+        line-height: 1.25;
+        color: var(--eg-side-text) !important;
+        white-space: nowrap;
+        background: transparent;
+        border-radius: 10px;
+        transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link .nav-icon {
+        flex: 0 0 30px;
+        width: 30px !important;
+        height: 30px !important;
+        padding: 6px;
+        margin: 0 !important;
+        color: #aab0f0;
+        background: rgba(255, 255, 255, 0.07);
+        border-radius: 8px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link:hover,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link:focus,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link[aria-expanded="true"] {
+        color: #fff !important;
+        background: rgba(255, 255, 255, 0.09);
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link:hover .nav-icon,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link[aria-expanded="true"] .nav-icon {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link.active {
+        color: #fff !important;
+        font-weight: 600;
+        background: linear-gradient(90deg, #6366f1 0%, #4f46e5 100%);
+        box-shadow: 0 6px 14px rgba(79, 70, 229, 0.35);
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav .nav-link.active .nav-icon {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* chevron for grouped items */
+    #page-topbar .topnav .navbar-nav .nav-link .arrow-down {
+        display: inline-block;
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        margin-left: auto;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(45deg);
+        transition: transform 0.15s ease;
+    }
+
+    #page-topbar .topnav .navbar-nav .nav-link .arrow-down::after,
+    #page-topbar .topnav .navbar-nav .nav-link .arrow-down::before {
+        content: none !important;
+    }
+
+    #page-topbar .topnav .navbar-nav .nav-link[aria-expanded="true"] .arrow-down {
+        transform: rotate(-135deg);
+    }
+
+    /* ---- grouped items open inline (accordion) ---- */
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu {
+        position: static !important;
+        inset: auto !important;
+        transform: none !important;
+        float: none;
+        width: auto;
+        min-width: 0 !important;
+        max-height: none !important;
+        margin: 3px 0 5px 24px !important;
+        padding: 2px 0 2px 10px !important;
+        border: 0 !important;
+        border-left: 1px solid rgba(255, 255, 255, 0.18) !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item {
+        min-height: 34px;
+        padding: 6px 10px;
+        color: #aeb2dc;
+        font-size: 0.82rem;
+        border-radius: 8px;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item svg,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item .nav-icon {
+        color: #8d92d6;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item:hover,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item:focus {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item:hover svg,
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item:focus svg {
+        color: #fff;
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item.active {
+        color: #fff;
+        font-weight: 600;
+        background: rgba(99, 102, 241, 0.45);
+    }
+
+    body[data-layout="horizontal"] #page-topbar .topnav .navbar-nav > .nav-item > .dropdown-menu .dropdown-item.active svg {
+        color: #fff;
+    }
+
+    /* ---- desktop: sidebar always visible, logo is its header, page shifts right and uses full width ---- */
+    @media (min-width: 992px) {
+        body[data-layout="horizontal"] #page-topbar {
+            left: var(--eg-sidebar-w) !important;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        body[data-layout="horizontal"] #page-topbar .navbar-header {
+            height: var(--eg-topbar-h);
+            padding-left: 12px !important;
+        }
+
+        body[data-layout="horizontal"] #page-topbar .navbar-brand-box {
+            position: fixed !important;
+            top: 0;
+            left: 0;
+            z-index: 1003;
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            width: var(--eg-sidebar-w) !important;
+            height: var(--eg-topbar-h);
+            margin: 0 !important;
+            padding: 0 16px !important;
+            background: var(--eg-side-bg-top) !important;
+            border: 0 !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            box-shadow: none !important;
+        }
+
+        #page-topbar .navbar-brand-box a.logo img {
+            height: 46px;
+            width: auto;
+            padding: 5px 12px;
+            background: #fff;
+            border-radius: 10px;
+            object-fit: contain;
+        }
+
+        #page-topbar .topnav .topnav-menu .navbar-collapse {
+            display: block !important;
+            flex-basis: auto;
+            max-height: none;
+            overflow: visible;
+        }
+
+        /* The theme forces margin-left:0 / left:0 for the horizontal layout, so beat it. */
+        body[data-layout="horizontal"] #layout-wrapper .main-content {
+            margin-left: var(--eg-sidebar-w) !important;
+            overflow: visible;
+        }
+
+        body[data-layout="horizontal"] #layout-wrapper .main-content .page-content {
+            padding-top: 14px !important;
+        }
+
+        /* Use the whole width next to the sidebar (no centred max-width box). */
+        body[data-layout="horizontal"] #layout-wrapper .main-content .page-content > .container-fluid,
+        body[data-layout="horizontal"] #layout-wrapper .main-content .footer > .container-fluid {
+            max-width: none !important;
+            width: 100%;
+            padding-left: 18px !important;
+            padding-right: 18px !important;
+        }
+
+        body[data-layout="horizontal"] #layout-wrapper .footer {
+            left: var(--eg-sidebar-w) !important;
+        }
+    }
+
+    /* ---- tablet / mobile: sidebar slides in below the top bar with the hamburger button ---- */
+    @media (max-width: 991.98px) {
+        body[data-layout="horizontal"] #page-topbar .topnav {
+            width: 280px;
+            max-width: 86vw;
+        }
+
+        #page-topbar .topnav:not(:has(.navbar-collapse.show)) {
+            display: none;
+        }
+
+        #page-topbar .topnav .topnav-menu .navbar-collapse {
+            max-height: none;
+            overflow: visible;
+        }
+    }
+</style>
 <header id="page-topbar">
     <div class="navbar-header">
         <div class="d-flex">
@@ -653,7 +935,7 @@
     'use strict';
 
     // ── Notification Bell JS ─────────────────────────────────────────────
-    const POLL_INTERVAL = 10000; // realtime: poll every 10s
+    const POLL_INTERVAL = 15000; // realtime: poll every 15s (only on pages that show the notification list)
 
     function timeAgo(dateStr) {
         const d = new Date(dateStr);
@@ -744,6 +1026,7 @@
     }
 
     function fetchNotifications() {
+        if (!document.getElementById('notificationList')) return;
         fetch('/notifications?limit=10')
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) { if (data) renderNotifications(data); })
@@ -752,7 +1035,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         fetchNotifications();
-        setInterval(fetchNotifications, POLL_INTERVAL);
+        setInterval(function () { if (!document.hidden) fetchNotifications(); }, POLL_INTERVAL);
 
         // ── Manual bell toggle (fully responsive) ──────────────────────
         const bellBtn      = document.getElementById('notif-bell-btn');
@@ -814,3 +1097,47 @@
 </script>
 
 </header>
+
+<script>
+    // Sidebar: highlight the current page and open the group it belongs to.
+    document.addEventListener('DOMContentLoaded', function () {
+        var links = document.querySelectorAll('#page-topbar .topnav a[href]');
+        var current = window.location.pathname.replace(/\/+$/, '') || '/';
+        var best = null, bestLen = -1;
+
+        links.forEach(function (a) {
+            var href = a.getAttribute('href');
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript') === 0) return;
+            var path;
+            try { path = new URL(a.href, window.location.origin).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return; }
+            if (path === '/') return;
+            if (current === path || current.indexOf(path + '/') === 0) {
+                if (path.length > bestLen) { best = a; bestLen = path.length; }
+            }
+        });
+
+        // Mobile: close the sidebar as soon as a normal page link is tapped.
+        links.forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                var href = a.getAttribute('href');
+                if (!href || href.charAt(0) === '#' || a.hasAttribute('data-bs-toggle') || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                var panel = document.getElementById('topnav-menu-content');
+                if (panel) panel.classList.remove('show');
+            });
+        });
+
+        if (!best) return;
+        best.classList.add('active');
+
+        var menu = best.closest('.dropdown-menu');
+        if (menu) {
+            menu.classList.add('show');
+            var toggle = menu.parentElement.querySelector(':scope > .dropdown-toggle');
+            if (toggle) {
+                toggle.classList.add('active');
+                toggle.setAttribute('aria-expanded', 'true');
+            }
+        }
+        best.scrollIntoView({ block: 'nearest' });
+    });
+</script>
