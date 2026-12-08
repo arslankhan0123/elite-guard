@@ -321,11 +321,27 @@
         justify-content: center;
         margin-bottom: 12px;
     }
+
+    /* Compact table rows + notifications (dashboard only) */
+    .p-wrapper .table > :not(caption) > * > * {
+        padding: 0.35rem 0.75rem !important;
+        vertical-align: middle;
+        line-height: 1.25;
+    }
+    .p-wrapper .table thead th { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; }
+    .p-wrapper .table .badge { padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; }
+    .radial-progress { width: 34px; height: 34px; }
+    .radial-progress-inner { width: 26px; height: 26px; font-size: 0.6rem; }
+    .p-wrapper #notificationList { max-height: 200px !important; }
+    #notificationList > li { margin: 0; }
+    #notificationList #notif-empty { padding: 0.5rem 0 !important; }
+    .p-wrapper .notif-card .card-header { padding-top: 0.6rem !important; padding-bottom: 0.4rem !important; }
+    .p-wrapper .notif-card .card-body { padding: 0.25rem 0 0.4rem !important; }
 </style>
 
 <div class="p-wrapper container-fluid" style="max-width: 100%;">
     <!-- Hero Section -->
-    <div class="hero-section animate__animated animate__fadeIn">
+    <!-- <div class="hero-section animate__animated animate__fadeIn">
         <div class="row align-items-center">
             <div class="col-xl-7 col-lg-6">
                 <span class="badge bg-soft-info text-info rounded-pill px-2 py-1 mb-2 fw-bold" style="font-size: 0.7rem;">ELITE GUARD OS</span>
@@ -342,7 +358,7 @@
             </div>
             <div class="col-xl-5 col-lg-6 text-end d-none d-lg-block">
                 <div class="d-flex align-items-center justify-content-end gap-3 position-relative" style="z-index: 2;">
-                    <!-- Quick Stat Pills Glass Container -->
+                    
                     <div class="d-flex flex-column gap-2 text-start">
                         <div class="p-2 px-3 rounded-4 d-flex align-items-center gap-3" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(12px);">
                             <div class="p-2 rounded-circle bg-primary bg-opacity-20 text-info d-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
@@ -365,14 +381,13 @@
                         </div>
                     </div>
 
-                    <!-- Glowing Glass Logo Circle Container -->
                     <div class="hero-logo-container">
                         <img src="{{ asset('logo.png') }}" alt="Elite Guard Logo" class="hero-logo-img img-fluid">
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
 
     <!-- Stats Grid -->
     <!-- <div class="row g-4 mt-2">
@@ -459,7 +474,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Loading active sessions...</td>
+                                    <td colspan="5" class="text-center text-muted py-2">Loading active sessions...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -496,7 +511,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Loading tour logs...</td>
+                                    <td colspan="5" class="text-center text-muted py-2">Loading tour logs...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -509,8 +524,8 @@
     <!-- Notifications (realtime) -->
     <div class="row g-4 mt-2">
         <div class="col-12">
-            <div class="card shadow-sm border-0 rounded-4">
-                <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="card notif-card shadow-sm border-0 rounded-4">
+                <div class="card-header bg-transparent border-0 pt-2 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h5 class="fw-bold text-dark mb-0">
                         <i data-feather="bell" class="text-warning me-2"></i> Notifications
                         <span id="notif-header-count" class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;display:none;">0</span>
@@ -524,9 +539,9 @@
                         <a href="{{ route('notifications.all') }}" class="btn btn-sm btn-primary rounded-pill px-3">View all</a>
                     </div>
                 </div>
-                <div class="card-body px-0 pb-3">
+                <div class="card-body px-0 pb-1">
                     <ul class="list-unstyled mb-0" id="notificationList">
-                        <li class="text-center text-muted py-4" id="notif-empty" style="font-size:0.9rem;">
+                        <li class="text-center text-muted py-2" id="notif-empty" style="font-size:0.9rem;">
                             <i class="mdi mdi-check-circle me-1 text-success"></i> All caught up!
                         </li>
                     </ul>
@@ -577,7 +592,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Loading shifts...</td>
+                                    <td colspan="6" class="text-center text-muted py-2">Loading shifts...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -624,7 +639,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Loading shifts...</td>
+                                    <td colspan="6" class="text-center text-muted py-2">Loading shifts...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -760,7 +775,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Loading recent reports...</td>
+                                    <td colspan="5" class="text-center text-muted py-2">Loading recent reports...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -794,7 +809,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Loading recent forms...</td>
+                                    <td colspan="5" class="text-center text-muted py-2">Loading recent forms...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1057,7 +1072,7 @@
                             });
                             attBody.innerHTML = attHtml;
                         } else {
-                            attBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No attendance logs found today.</td></tr>`;
+                            attBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-2">No attendance logs found today.</td></tr>`;
                         }
 
                         // 2. Render Tours
@@ -1101,7 +1116,7 @@
                             });
                             tourBody.innerHTML = tourHtml;
                         } else {
-                            tourBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No recent site tours found.</td></tr>`;
+                            tourBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-2">No recent site tours found.</td></tr>`;
                         }
 
                         // 3. Render Reports
@@ -1129,7 +1144,7 @@
                                 });
                                 reportBody.innerHTML = rHtml;
                             } else {
-                                reportBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No recent security reports found.</td></tr>`;
+                                reportBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-2">No recent security reports found.</td></tr>`;
                             }
                         }
 
@@ -1158,7 +1173,7 @@
                                 });
                                 formBody.innerHTML = fHtml;
                             } else {
-                                formBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No recent forms found.</td></tr>`;
+                                formBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-2">No recent forms found.</td></tr>`;
                             }
                         }
 
@@ -1271,18 +1286,18 @@
                                         </td>
                                         <td class="text-center">
                                             <div class="shift-tour-circle" style="
-                                                width: 56px; height: 56px; border-radius: 50%;
+                                                width: 40px; height: 40px; border-radius: 50%;
                                                 background: conic-gradient(${ringColor} ${percent * 3.6}deg, #e9ecef ${percent * 3.6}deg);
                                                 display: inline-flex; align-items: center; justify-content: center;
                                                 position: relative; margin: auto;
                                             ">
                                                 <div style="
-                                                    width: 40px; height: 40px; border-radius: 50%;
+                                                    width: 30px; height: 30px; border-radius: 50%;
                                                     background: #fff; display: flex; flex-direction: column;
                                                     align-items: center; justify-content: center;
                                                 ">
-                                                    <span style="font-size: 0.6rem; font-weight: 700; color: #333; line-height: 1;">${scanned}/${total}</span>
-                                                    <span style="font-size: 0.5rem; color: #888; line-height: 1;">${percent}%</span>
+                                                    <span style="font-size: 0.5rem; font-weight: 700; color: #333; line-height: 1;">${scanned}/${total}</span>
+                                                    <span style="font-size: 0.42rem; color: #888; line-height: 1;">${percent}%</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -1292,7 +1307,7 @@
                                 });
                                 shiftToursBody.innerHTML = stHtml;
                             } else {
-                                shiftToursBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No site tour shifts found for this date.</td></tr>';
+                                shiftToursBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-2">No site tour shifts found for this date.</td></tr>';
                             }
                         }
 
@@ -1324,8 +1339,8 @@
                                         <td class="text-secondary"><i data-feather="user" style="width:13px;height:13px;" class="text-muted me-1"></i>${shift.guard_name}</td>
                                         <td class="text-muted small"><i data-feather="clock" style="width:13px;height:13px;" class="text-muted me-1"></i>${shift.time_range}</td>
                                         <td class="text-center">
-                                            <div style="width:56px;height:56px;border-radius:50%;background:conic-gradient(${ringColor} ${pct*3.6}deg,#e9ecef ${pct*3.6}deg);display:inline-flex;align-items:center;justify-content:center;margin:auto;">
-                                                <div style="width:40px;height:40px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                            <div style="width:40px;height:40px;border-radius:50%;background:conic-gradient(${ringColor} ${pct*3.6}deg,#e9ecef ${pct*3.6}deg);display:inline-flex;align-items:center;justify-content:center;margin:auto;">
+                                                <div style="width:30px;height:30px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;">
                                                     <span style="font-size:0.6rem;font-weight:700;color:#333;line-height:1;">${sc}/${tot}</span>
                                                     <span style="font-size:0.5rem;color:#888;line-height:1;">${pct}%</span>
                                                 </div>
@@ -1336,7 +1351,7 @@
                                 });
                                 rsBody.innerHTML = rsHtml;
                             } else {
-                                rsBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No runsheet shifts found for this date.</td></tr>';
+                                rsBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-2">No runsheet shifts found for this date.</td></tr>';
                             }
                         }
 
