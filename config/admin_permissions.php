@@ -10,6 +10,8 @@ return [
         'inventory'         => ['list'],
         // Trash: Listing = see deleted records, Update = restore, Delete = delete permanently
         'trash'             => ['list', 'update', 'delete'],
+        // Test Panic button (header): Listing = can see the button and send the test alert
+        'panic-test'        => ['list'],
     ],
     'modules' => [
         'dashboard' => 'Dashboard',
@@ -50,5 +52,6 @@ return [
         'uniforms'   => 'Inventory: Uniform',
         'uniform-assignments' => 'Inventory: Uniform Assignments',
         'trash'      => 'Trash (Deleted Records: view / restore / delete permanently)',
+        'panic-test' => 'Test Panic Button (Header: send test panic alert to all guards/users)',
     ],
 ];
