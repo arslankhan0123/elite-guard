@@ -379,6 +379,9 @@ class EmployeeController extends Controller
             $employee->update([
                 'is_email_sent' => $isEmailSent ? true : $employee->is_email_sent,
                 'status' => $request->get('status', 1),
+                // keep the legacy employee record in sync with the candidate form
+                'phone' => $request->phone,
+                'address' => $request->address,
             ]);
         });
 
