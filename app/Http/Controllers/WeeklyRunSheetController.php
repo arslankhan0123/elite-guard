@@ -15,6 +15,7 @@ class WeeklyRunSheetController extends Controller
         $query = WeeklyRunSheet::query()
             ->with('entries:id,weekly_run_sheet_id,site_id')
             ->withCount('entries')
+            ->withSum('entries', 'quantity')
             ->orderByDesc('week_start_date');
 
         if ($request->filled('week')) {
@@ -46,6 +47,7 @@ class WeeklyRunSheetController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validateRunSheet($request);
+        $this->assertUniqueSitePerDay($validated['entries']);
 
         DB::transaction(function () use ($validated) {
             $runSheet = WeeklyRunSheet::create([
@@ -87,6 +89,7 @@ class WeeklyRunSheetController extends Controller
     public function update(Request $request, WeeklyRunSheet $weeklyRunSheet)
     {
         $validated = $this->validateRunSheet($request);
+        $this->assertUniqueSitePerDay($validated['entries']);
 
         DB::transaction(function () use ($validated, $weeklyRunSheet) {
             $weeklyRunSheet->update([
@@ -111,7 +114,32 @@ class WeeklyRunSheetController extends Controller
 
             // Sync entries by id: keep/update existing (so their scans survive),
             // create new ones, and delete ONLY the tours removed from the modal.
+            $existingIds = $weeklyRunSheet->entries()->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+            // A form row may carry several existing ids (legacy duplicate rows of the same tour).
+            // Keep the first one as THE record, move scans / runsheets of the others onto it, then delete them.
+            foreach ($validated['entries'] as $k => $entry) {
+                $ids = collect(explode(',', (string) ($entry['ids'] ?? '')))
+                    ->map(fn ($v) => (int) trim($v))
+                    ->when(!empty($entry['id']), fn ($c) => $c->prepend((int) $entry['id']))
+                    ->filter(fn ($v) => $v > 0 && in_array($v, $existingIds, true))
+                    ->unique()->values();
+
+                $validated['entries'][$k]['id'] = $ids->first();
+                $validated['entries'][$k]['_merge_ids'] = $ids->slice(1)->values()->all();
+            }
+
             $keptIds = collect($validated['entries'])->pluck('id')->filter()->map(fn ($i) => (int) $i)->all();
+
+            foreach ($validated['entries'] as $entry) {
+                if (!empty($entry['id']) && !empty($entry['_merge_ids'])) {
+                    \App\Models\WeeklyRunSheetScan::whereIn('weekly_run_sheet_entry_id', $entry['_merge_ids'])
+                        ->update(['weekly_run_sheet_entry_id' => (int) $entry['id']]);
+                    \App\Models\RunSheet::whereIn('weekly_run_sheet_entry_id', $entry['_merge_ids'])
+                        ->update(['weekly_run_sheet_entry_id' => (int) $entry['id']]);
+                }
+            }
+
             $weeklyRunSheet->entries()->whereNotIn('id', $keptIds ?: [0])->delete();
 
             $sequences = [];
@@ -126,6 +154,7 @@ class WeeklyRunSheetController extends Controller
                     'start_time' => !empty($entry['start_time']) ? $entry['start_time'] : null,
                     'end_time' => !empty($entry['end_time']) ? $entry['end_time'] : null,
                     'sequence' => $sequences[$day],
+                    'quantity' => max(1, (int) ($entry['quantity'] ?? 1)),
                 ];
 
                 if (!empty($entry['id'])) {
@@ -168,6 +197,8 @@ class WeeklyRunSheetController extends Controller
             'sunday_end_time' => ['required', 'date_format:H:i'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.id' => ['nullable', 'integer', 'exists:weekly_run_sheet_entries,id'],
+            'entries.*.ids' => ['nullable', 'string', 'max:2000'],
+            'entries.*.quantity' => ['nullable', 'integer', 'min:1', 'max:50'],
             'entries.*.day_of_week' => ['required', 'integer', 'between:1,7'],
             'entries.*.site_id' => ['required', 'integer', 'exists:sites,id'],
             'entries.*.tour_name' => ['required', 'string', 'max:255'],
@@ -177,6 +208,30 @@ class WeeklyRunSheetController extends Controller
             'entries.required' => 'Add at least one tour to the weekly runsheet.',
             'entries.min' => 'Add at least one tour to the weekly runsheet.',
         ]);
+    }
+
+    /**
+     * The same site can appear only once per day. To repeat a tour use the Qty field instead.
+     */
+    private function assertUniqueSitePerDay(array $entries): void
+    {
+        $dayNames = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            $key = (int) $entry['day_of_week'] . '-' . (int) $entry['site_id'];
+
+            if (isset($seen[$key])) {
+                $site = \App\Models\Site::withTrashed()->find((int) $entry['site_id']);
+                $day = $dayNames[(int) $entry['day_of_week']] ?? 'this day';
+
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'entries' => ["Site \"" . ($site?->name ?? 'selected') . "\" is added more than once on {$day}. Keep one row per site and use Qty for repeats."],
+                ]);
+            }
+
+            $seen[$key] = true;
+        }
     }
 
     private function normaliseEntries(array $entries): array
@@ -194,6 +249,7 @@ class WeeklyRunSheetController extends Controller
                 'start_time' => !empty($entry['start_time']) ? $entry['start_time'] : null,
                 'end_time' => !empty($entry['end_time']) ? $entry['end_time'] : null,
                 'sequence' => $sequences[$day],
+                'quantity' => max(1, (int) ($entry['quantity'] ?? 1)),
             ];
         })->all();
     }

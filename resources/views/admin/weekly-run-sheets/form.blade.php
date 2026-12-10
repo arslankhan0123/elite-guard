@@ -11,14 +11,21 @@
 @section('content')
 @php
     $days = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
-    $savedEntries = old('entries', $runSheet->entries?->map(fn ($entry) => [
-        'id' => $entry->id,
-        'day_of_week' => $entry->day_of_week,
-        'site_id' => $entry->site_id,
-        'tour_name' => $entry->tour_name,
-        'start_time' => substr($entry->start_time, 0, 5),
-        'end_time' => substr($entry->end_time, 0, 5),
-    ])->values()->all() ?? []);
+    // Quantity is stored in weekly_run_sheet_entries.quantity. Legacy duplicate rows (same day + site + tour name + times)
+    // are shown as ONE row (quantities summed) and get merged into a single record when the runsheet is saved.
+    $savedEntries = old('entries') ?: ($runSheet->entries ?? collect())
+        ->sortBy(['day_of_week', 'sequence', 'id'])
+        ->groupBy(fn ($e) => implode('|', [$e->day_of_week, $e->site_id, $e->tour_name, substr((string) $e->start_time, 0, 5), substr((string) $e->end_time, 0, 5)]))
+        ->map(fn ($group) => [
+            'id' => '',
+            'ids' => $group->pluck('id')->implode(','),
+            'quantity' => (int) $group->sum(fn ($e) => max(1, (int) ($e->quantity ?? 1))),
+            'day_of_week' => $group->first()->day_of_week,
+            'site_id' => $group->first()->site_id,
+            'tour_name' => $group->first()->tour_name,
+            'start_time' => substr((string) $group->first()->start_time, 0, 5),
+            'end_time' => substr((string) $group->first()->end_time, 0, 5),
+        ])->values()->all();
 @endphp
 
 <form method="POST" action="{{ $runSheet->exists ? route('weekly-run-sheets.update', $runSheet) : route('weekly-run-sheets.store') }}" id="runsheet-form">
@@ -131,6 +138,7 @@ document.addEventListener('DOMContentLoaded', function () {
         wrapper.className = 'tour-entry';
         wrapper.innerHTML = `
             <input type="hidden" name="entries[${index}][id]" value="${data.id || ''}">
+            <input type="hidden" name="entries[${index}][ids]" value="${escapeHtml(data.ids || '')}">
             <input type="hidden" name="entries[${index}][day_of_week]" value="${day}">
             <div class="row g-2 align-items-end">
                 <div class="col-auto align-self-center"><span class="tour-number"></span></div>
@@ -138,9 +146,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     <label class="form-label small fw-semibold mb-1">Tour Name</label>
                     <input type="text" name="entries[${index}][tour_name]" value="${escapeHtml(data.tour_name || '')}" class="form-control" placeholder="e.g. Perimeter Patrol" required>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Site</label>
                     <select name="entries[${index}][site_id]" class="form-select" required>${siteOptions(data.site_id)}</select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small fw-semibold mb-1" title="How many times this tour is done">Qty</label>
+                    <input type="number" min="1" max="50" step="1" name="entries[${index}][quantity]" value="${Math.max(1, parseInt(data.quantity || 1, 10))}" class="form-control qty-input" required>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Start Time <small class="text-muted fw-normal">(Optional)</small></label>
@@ -159,6 +171,10 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>`;
 
         container.appendChild(wrapper);
+        const siteSelect = wrapper.querySelector('select[name$="[site_id]"]');
+        siteSelect.dataset.prev = siteSelect.value;
+        siteSelect.addEventListener('change', () => guardDuplicateSite(siteSelect, day));
+        wrapper.querySelector('.qty-input').addEventListener('input', () => refreshDay(day));
         wrapper.querySelector('.remove-entry').addEventListener('click', () => {
             wrapper.remove();
             refreshDay(day);
@@ -166,13 +182,48 @@ document.addEventListener('DOMContentLoaded', function () {
         refreshDay(day);
     }
 
+    // Small toast (no browser alert)
+    function showToast(message) {
+        let host = document.getElementById('rs-toast-host');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'rs-toast-host';
+            host.style.cssText = 'position:fixed;top:90px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:8px;max-width:360px;';
+            document.body.appendChild(host);
+        }
+        const toast = document.createElement('div');
+        toast.style.cssText = 'background:#fff;border-left:4px solid #f59e0b;box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:8px;padding:12px 14px;font-size:13px;color:#1f2937;';
+        toast.innerHTML = '<strong style="color:#b45309;">Site already selected</strong><div style="margin-top:3px;"></div>';
+        toast.lastChild.textContent = message;
+        host.appendChild(toast);
+        setTimeout(() => { toast.style.transition = 'opacity .3s'; toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 4500);
+    }
+
+    // A site can be used only once per day: if it is picked again, show a message and undo the change
+    function guardDuplicateSite(select, day) {
+        const siteName = select.options[select.selectedIndex]?.text || 'This site';
+        const duplicate = Array.from(document.querySelectorAll(`.entries-container[data-day="${day}"] select[name$="[site_id]"]`))
+            .some(other => other !== select && other.value && other.value === select.value);
+
+        if (select.value && duplicate) {
+            select.value = select.dataset.prev || '';
+            showToast(`"${siteName}" is already selected for this day. You can increase or decrease its Qty instead.`);
+            return;
+        }
+        select.dataset.prev = select.value;
+    }
+
     function refreshDay(day) {
         const container = document.querySelector(`.entries-container[data-day="${day}"]`);
         const entries = container.querySelectorAll('.tour-entry');
         container.querySelector('.empty-day').style.display = entries.length ? 'none' : 'block';
-        entries.forEach((entry, position) => entry.querySelector('.tour-number').textContent = position + 1);
+        let total = 0;
+        entries.forEach((entry, position) => {
+            entry.querySelector('.tour-number').textContent = position + 1;
+            total += Math.max(1, parseInt(entry.querySelector('.qty-input').value || 1, 10));
+        });
         const count = container.closest('.day-card').querySelector('.day-count');
-        count.textContent = entries.length ? `${entries.length} tour${entries.length === 1 ? '' : 's'}` : 'No tours';
+        count.textContent = entries.length ? `${total} tour${total === 1 ? '' : 's'}` : 'No tours';
     }
 
     document.querySelectorAll('.add-entry').forEach(button => {
