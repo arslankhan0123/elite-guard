@@ -23,6 +23,8 @@ class RunSheet extends Model
         'job_type',
         'sequence',
         'runsheet_status',
+        'occurrence_no',
+        'occurrence',
     ];
 
     /**
