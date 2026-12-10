@@ -51,7 +51,8 @@
                 </span>
             @endif
         </div>
-        <span class="runsheet-tour-count">{{ $entries->count() }} {{ \Illuminate\Support\Str::plural('tour', $entries->count()) }}</span>
+        @php $dayTotal = $entries->sum(fn ($e) => max(1, (int) ($e->quantity ?? 1))); @endphp
+        <span class="runsheet-tour-count">{{ $dayTotal }} {{ \Illuminate\Support\Str::plural('tour', $dayTotal) }}</span>
     </div>
     <div class="card-body p-0">
         @if($entries->isEmpty())
@@ -72,6 +73,9 @@
                             <div class="runsheet-tour-card-head">
                                 <span class="runsheet-tour-number">{{ $loop->iteration }}</span>
                                 <strong>{{ $entry->tour_name }}</strong>
+                                @if(($entry->quantity ?? 1) > 1)
+                                    <span class="badge bg-primary ms-2" title="This tour is done {{ $entry->quantity }} times">&times; {{ $entry->quantity }}</span>
+                                @endif
                             </div>
                             <div class="runsheet-tour-site"><i data-feather="map-pin"></i> {{ $entry->site?->name ?? 'N/A' }}</div>
                             <div class="runsheet-tour-times">

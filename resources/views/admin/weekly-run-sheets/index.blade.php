@@ -38,7 +38,7 @@
                                 <td class="fw-semibold text-dark">{{ $runSheet->name }}</td>
                                 <td><span class="badge bg-success-subtle text-success">Recurring</span></td>
                                 <td>{{ $runSheet->entries->pluck('site_id')->unique()->count() }}</td>
-                                <td><span class="badge bg-primary-subtle text-primary">{{ $runSheet->entries_count }}</span></td>
+                                <td><span class="badge bg-primary-subtle text-primary">{{ (int) ($runSheet->entries_sum_quantity ?: $runSheet->entries_count) }}</span></td>
                                 <td class="text-muted">{{ \Illuminate\Support\Str::limit($runSheet->notes, 45) ?: '—' }}</td>
                                 <td class="text-nowrap">
 

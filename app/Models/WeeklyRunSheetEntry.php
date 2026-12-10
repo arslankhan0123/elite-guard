@@ -16,6 +16,11 @@ class WeeklyRunSheetEntry extends Model
         'start_time',
         'end_time',
         'sequence',
+        'quantity',
+    ];
+
+    protected $casts = [
+        'quantity' => 'integer',
     ];
 
     public function runSheet()

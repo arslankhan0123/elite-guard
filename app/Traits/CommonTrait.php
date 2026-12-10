@@ -261,23 +261,39 @@ trait CommonTrait
                 $durationStr = $mins > 0 ? "{$hours}h {$mins}m" : "{$hours}h";
             }
 
-            RunSheet::updateOrCreate(
-                [
-                    'user_id'                   => $userId,
-                    'shift_id'                  => $shift->id,
-                    'weekly_run_sheet_entry_id' => $entry->id,
-                ],
-                [
-                    'site_id'        => $entry->site_id,
-                    'date'           => $shiftDateStr,
-                    'start_time'     => $startTime,
-                    'end_time'       => $endTime,
-                    'run_sheet_name' => $entry->tour_name ?: $weeklyRunSheet->name,
-                    'duration'       => $durationStr,
-                    'job_type'       => 'Mobile Patrol',
-                    'sequence'       => (string) $entry->sequence,
-                ]
-            );
+            // One run sheet row per occurrence: quantity 5 => "1 of 5" ... "5 of 5"; quantity 1 => "1 of 1"
+            $quantity = max(1, (int) ($entry->quantity ?? 1));
+
+            for ($occurrence = 1; $occurrence <= $quantity; $occurrence++) {
+                RunSheet::updateOrCreate(
+                    [
+                        'user_id'                   => $userId,
+                        'shift_id'                  => $shift->id,
+                        'weekly_run_sheet_entry_id' => $entry->id,
+                        'occurrence_no'             => $occurrence,
+                    ],
+                    [
+                        'site_id'        => $entry->site_id,
+                        'date'           => $shiftDateStr,
+                        'start_time'     => $startTime,
+                        'end_time'       => $endTime,
+                        'run_sheet_name' => $entry->tour_name ?: $weeklyRunSheet->name,
+                        'duration'       => $durationStr,
+                        'job_type'       => 'Mobile Patrol',
+                        'sequence'       => (string) $entry->sequence,
+                        'occurrence'     => "{$occurrence} of {$quantity}",
+                    ]
+                );
+            }
+
+            // Quantity was reduced after an earlier sync: drop the extra occurrences that have no scans yet
+            RunSheet::where('user_id', $userId)
+                ->where('shift_id', $shift->id)
+                ->where('weekly_run_sheet_entry_id', $entry->id)
+                ->where('occurrence_no', '>', $quantity)
+                ->doesntHave('scans')
+                ->get()
+                ->each->delete();
         }
     }
 }
