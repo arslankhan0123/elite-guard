@@ -10,7 +10,7 @@ use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 class PanicNotification extends Notification
 {
-    use Queueable;
+    use Queueable, \App\Notifications\Concerns\CallStyleFcm;
 
     protected $senderName;
 
@@ -45,7 +45,8 @@ class PanicNotification extends Notification
             'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
             'type' => 'panic_alert',
             'sender_name' => $this->senderName,
-        ]);
+        ] + $this->callStyleData())
+        ->custom($this->callStyleOptions());
     }
 
     /**

@@ -202,6 +202,16 @@
                         <a href="{{ route('invoices.index') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="mdi mdi-close me-1"></i> Clear</a>
                         @endif
                     </div>
+                    @if(Auth::user()->hasAdminPermission('invoices', 'list'))
+                    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                        <a href="{{ route('invoices.exportExcel') }}" class="btn btn-sm btn-outline-success rounded-pill px-3 js-invoice-export" data-base="{{ route('invoices.exportExcel') }}" title="Export to Excel (selected rows, or all rows matching the filters)">
+                            <i class="mdi mdi-file-excel me-1"></i> Excel
+                        </a>
+                        <a href="{{ route('invoices.exportPdf') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3 js-invoice-export" data-base="{{ route('invoices.exportPdf') }}" title="Export to PDF (selected rows, or all rows matching the filters)">
+                            <i class="mdi mdi-file-pdf-box me-1"></i> PDF
+                        </a>
+                    </div>
+                    @endif
                     @if(Auth::user()->hasAdminPermission('invoices', 'create'))
                     <div class="d-flex align-items-center gap-2">
                         <a href="{{ route('invoices.create') }}" class="btn-create-invoice">
@@ -301,6 +311,7 @@
                                 <th>Date</th>
                                 <th>Invoice</th>
                                 <th>Customer</th>
+                                <th>PO/SO Number</th>
                                 <th>Total</th>
                                 <th>Amount Due</th>
                                 <th>Due Date</th>
@@ -325,6 +336,7 @@
                                         <br><small class="text-muted"><i class="fa fa-map-marker-alt me-1"></i>{{ $invoice->site->name }}</small>
                                     @endif
                                 </td>
+                                <td>{{ $invoice->po_so_number ?: '-' }}</td>
                                 <td class="fw-semibold">$ {{ number_format($invoice->total, 2) }}</td>
                                 <td class="fw-semibold text-danger">$ {{ number_format($invoice->amount_due, 2) }}</td>
                                 <td>{{ \Carbon\Carbon::parse($invoice->due_date)->format('M d, Y') }}</td>
@@ -409,7 +421,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="10" class="text-center py-4 text-muted">
+                                <td colspan="11" class="text-center py-4 text-muted">
                                     <i class="fa fa-file-invoice fa-2x mb-2 d-block text-secondary"></i>
                                     No invoices found. <a href="{{ route('invoices.create') }}">Create your first invoice</a>.
                                 </td>
@@ -423,4 +435,54 @@
         </div>
     </div>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+    $(function () {
+        const $table = $('#custom-table');
+        const rowBoxes = function () {
+            // Include rows on other DataTables pages (they are detached from the DOM)
+            if ($.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                return $($table.DataTable().rows({ search: 'applied' }).nodes()).find('input[name="selected_invoices[]"]');
+            }
+            return $table.find('tbody input[name="selected_invoices[]"]');
+        };
+        const syncMaster = function () {
+            const $all = rowBoxes();
+            const checked = $all.filter(':checked').length;
+            const master = document.getElementById('selectAll');
+            if (!master) return;
+            master.checked = $all.length > 0 && checked === $all.length;
+            master.indeterminate = checked > 0 && checked < $all.length;
+        };
+
+        $(document).on('change', '#selectAll', function () {
+            rowBoxes().prop('checked', this.checked);
+            this.indeterminate = false;
+        });
+        $(document).on('change', 'input[name="selected_invoices[]"]', syncMaster);
+        $table.on('draw.dt', syncMaster);
+
+        // Export buttons: respect current filters + selected rows (or the DataTables search result)
+        $(document).on('click', '.js-invoice-export', function (e) {
+            e.preventDefault();
+            let ids = [];
+            const boxName = 'input[name="selected_invoices[]"]';
+            if ($.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                const dt = $table.DataTable();
+                const allNodes = $(dt.rows().nodes()).find(boxName);
+                const shown = $(dt.rows({ search: 'applied' }).nodes()).find(boxName);
+                const checked = allNodes.filter(':checked');
+                if (checked.length) ids = checked.map(function () { return this.value; }).get();
+                else if (shown.length !== allNodes.length) ids = shown.map(function () { return this.value; }).get();
+            } else {
+                ids = $table.find(boxName + ':checked').map(function () { return this.value; }).get();
+            }
+            const params = new URLSearchParams(window.location.search);
+            if (ids.length) params.set('ids', ids.join(','));
+            window.location.href = $(this).data('base') + '?' + params.toString();
+        });
+    });
+</script>
 @endsection

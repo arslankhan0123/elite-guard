@@ -293,3 +293,33 @@
     </div>
 </div>
 @endsection
+
+@section('scripts')
+<script>
+    $(function () {
+        const $table = $('#custom-table');
+        const rowBoxes = function () {
+            // Include rows on other DataTables pages (they are detached from the DOM)
+            if ($.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                return $($table.DataTable().rows({ search: 'applied' }).nodes()).find('input[name="selected_quotations[]"]');
+            }
+            return $table.find('tbody input[name="selected_quotations[]"]');
+        };
+        const syncMaster = function () {
+            const $all = rowBoxes();
+            const checked = $all.filter(':checked').length;
+            const master = document.getElementById('selectAll');
+            if (!master) return;
+            master.checked = $all.length > 0 && checked === $all.length;
+            master.indeterminate = checked > 0 && checked < $all.length;
+        };
+
+        $(document).on('change', '#selectAll', function () {
+            rowBoxes().prop('checked', this.checked);
+            this.indeterminate = false;
+        });
+        $(document).on('change', 'input[name="selected_quotations[]"]', syncMaster);
+        $table.on('draw.dt', syncMaster);
+    });
+</script>
+@endsection
