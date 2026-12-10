@@ -75,7 +75,7 @@ class IsSuperAdmin
             str_contains($routeName, 'delete'), str_contains($routeName, 'destroy') => 'delete',
             str_contains($routeName, 'create'), str_contains($routeName, 'store'), $routeName === 'quotations.nextNumber' => 'create',
             str_contains($routeName, 'edit'), str_contains($routeName, 'update'), str_contains($routeName, 'restore'), str_contains($routeName, 'approve'), str_contains($routeName, 'reject'), str_contains($routeName, 'assign') => 'update',
-            $routeName === 'dashboard', str_ends_with($routeName, '.index'),
+            $routeName === 'dashboard', str_ends_with($routeName, '.index'), str_contains($routeName, '.export'),
                 in_array($routeName, ['reports.all', 'sites.tours.all', 'sites.tours', 'weekly-run-sheets.show', 'schedules.ajax', 'open-shifts.claims', 'products.getAjax', 'invoices.sitesByCompany', 'quotations.sitesByCompany'], true),
                 str_starts_with($routeName, 'forms.'), str_starts_with($routeName, 'security-reports.'), str_starts_with($routeName, 'panic-test.') => 'list',
             default => 'view',

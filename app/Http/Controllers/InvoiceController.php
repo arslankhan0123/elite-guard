@@ -34,64 +34,7 @@ class InvoiceController extends Controller
             }
         }
 
-        $query = Invoice::with(['company', 'customer', 'site'])->orderBy('id', 'desc');
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('customer_id')) {
-            $query->where('customer_id', $request->customer_id);
-        }
-
-        if ($request->filled('company_id')) {
-            $query->where('company_id', $request->company_id);
-        }
-
-        if ($request->filled('site_id')) {
-            $query->where('site_id', $request->site_id);
-        }
-
-        if ($request->filled('invoice_from')) {
-            $query->whereDate('invoice_date', '>=', $request->invoice_from);
-        }
-        if ($request->filled('invoice_to')) {
-            $query->whereDate('invoice_date', '<=', $request->invoice_to);
-        }
-
-        if ($request->filled('due_from')) {
-            $query->whereDate('due_date', '>=', $request->due_from);
-        }
-        if ($request->filled('due_to')) {
-            $query->whereDate('due_date', '<=', $request->due_to);
-        }
-
-        if ($request->filled('min_amount')) {
-            $query->where('total', '>=', (float) $request->min_amount);
-        }
-        if ($request->filled('max_amount')) {
-            $query->where('total', '<=', (float) $request->max_amount);
-        }
-
-        if ($request->input('email_status') === 'sent') {
-            $query->whereNotNull('last_emailed_at');
-        } elseif ($request->input('email_status') === 'not_sent') {
-            $query->whereNull('last_emailed_at');
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhere('title', 'like', "%{$search}%")
-                  ->orWhere('po_so_number', 'like', "%{$search}%")
-                  ->orWhereHas('company', function ($c) use ($search) {
-                      $c->where('name', 'like', "%{$search}%");
-                  })->orWhereHas('customer', function ($c) use ($search) {
-                      $c->where('name', 'like', "%{$search}%");
-                  });
-            });
-        }
+        $query = $this->filteredQuery($request);
 
         $filterCustomers = Customer::orderBy('name', 'asc')->get(['id', 'name']);
         $filterCompanies = Company::orderBy('name', 'asc')->get(['id', 'name']);
@@ -313,6 +256,163 @@ class InvoiceController extends Controller
         $companyProfile = $this->companyProfileService->data();
 
         return view('admin.invoices.show', compact('invoice', 'companyProfile'));
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        $query = Invoice::with(['company', 'customer', 'site'])->orderBy('id', 'desc');
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->company_id);
+        }
+
+        if ($request->filled('site_id')) {
+            $query->where('site_id', $request->site_id);
+        }
+
+        if ($request->filled('invoice_from')) {
+            $query->whereDate('invoice_date', '>=', $request->invoice_from);
+        }
+        if ($request->filled('invoice_to')) {
+            $query->whereDate('invoice_date', '<=', $request->invoice_to);
+        }
+
+        if ($request->filled('due_from')) {
+            $query->whereDate('due_date', '>=', $request->due_from);
+        }
+        if ($request->filled('due_to')) {
+            $query->whereDate('due_date', '<=', $request->due_to);
+        }
+
+        if ($request->filled('min_amount')) {
+            $query->where('total', '>=', (float) $request->min_amount);
+        }
+        if ($request->filled('max_amount')) {
+            $query->where('total', '<=', (float) $request->max_amount);
+        }
+
+        if ($request->input('email_status') === 'sent') {
+            $query->whereNotNull('last_emailed_at');
+        } elseif ($request->input('email_status') === 'not_sent') {
+            $query->whereNull('last_emailed_at');
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('invoice_number', 'like', "%{$search}%")
+                  ->orWhere('title', 'like', "%{$search}%")
+                  ->orWhere('po_so_number', 'like', "%{$search}%")
+                  ->orWhereHas('company', function ($c) use ($search) {
+                      $c->where('name', 'like', "%{$search}%");
+                  })->orWhereHas('customer', function ($c) use ($search) {
+                      $c->where('name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        return $query;
+    }
+
+    private function exportRows(Request $request)
+    {
+        $query = $this->filteredQuery($request);
+
+        if ($request->filled('ids')) {
+            $ids = array_filter(array_map('intval', explode(',', (string) $request->input('ids'))));
+            $query->whereIn('id', $ids);
+        }
+
+        return $query->get()->map(function ($inv) {
+            $status = strtolower($inv->calculated_status);
+            $statusLabel = match ($status) {
+                'paid' => 'Paid',
+                'draft' => 'Draft',
+                'overdue' => 'Overdue',
+                'waiting_for_po' => 'Waiting For PO',
+                default => 'Active',
+            };
+
+            return [
+                'Date'          => \Carbon\Carbon::parse($inv->invoice_date)->format('M d, Y'),
+                'Invoice'       => $inv->invoice_number,
+                'Customer'      => $inv->customer?->name ?: ($inv->company?->name ?: 'N/A'),
+                'Site'          => $inv->site?->name ?: '',
+                'PO/SO Number'  => $inv->po_so_number ?: '',
+                'Total'         => (float) $inv->total,
+                'Amount Due'    => (float) $inv->amount_due,
+                'Due Date'      => \Carbon\Carbon::parse($inv->due_date)->format('M d, Y'),
+                'Status'        => $statusLabel,
+                'Last Email'    => $inv->last_emailed_at
+                    ? $inv->last_emailed_at->format('M d, Y h:i A') . ($inv->last_emailed_to ? ' (' . $inv->last_emailed_to . ')' : '')
+                    : 'Not sent',
+            ];
+        });
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $rows = $this->exportRows($request);
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\InvoicesExport($rows),
+            'Invoices_' . now()->format('Y-m-d_His') . '.xlsx'
+        );
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $rows = $this->exportRows($request);
+        $generatedAt = now()->format('d M Y, h:i A');
+        $companyProfile = $this->companyProfileService->data();
+
+        $statusLabels = ['active' => 'Active', 'overdue' => 'Overdue', 'paid' => 'Paid', 'draft' => 'Draft', 'waiting_for_po' => 'Waiting For PO'];
+        $filters = [];
+        if ($request->filled('status')) {
+            $filters['Status'] = $statusLabels[$request->status] ?? ucfirst((string) $request->status);
+        }
+        if ($request->filled('customer_id')) {
+            $filters['Customer'] = Customer::find($request->customer_id)?->name ?? '-';
+        }
+        if ($request->filled('company_id')) {
+            $filters['Company'] = Company::find($request->company_id)?->name ?? '-';
+        }
+        if ($request->filled('site_id')) {
+            $filters['Site'] = Site::find($request->site_id)?->name ?? '-';
+        }
+        if ($request->filled('invoice_from') || $request->filled('invoice_to')) {
+            $filters['Invoice Date'] = ($request->invoice_from ?: 'Any') . ' - ' . ($request->invoice_to ?: 'Any');
+        }
+        if ($request->filled('due_from') || $request->filled('due_to')) {
+            $filters['Due Date'] = ($request->due_from ?: 'Any') . ' - ' . ($request->due_to ?: 'Any');
+        }
+        if ($request->filled('min_amount') || $request->filled('max_amount')) {
+            $filters['Amount'] = ($request->min_amount ?: 'Any') . ' - ' . ($request->max_amount ?: 'Any');
+        }
+        if ($request->input('email_status') === 'sent') {
+            $filters['Email'] = 'Sent';
+        } elseif ($request->input('email_status') === 'not_sent') {
+            $filters['Email'] = 'Not sent';
+        }
+        if ($request->filled('search')) {
+            $filters['Search'] = $request->search;
+        }
+        if ($request->filled('ids')) {
+            $filters['Selection'] = 'Selected / searched rows only';
+        }
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.invoices.export-pdf', compact('rows', 'generatedAt', 'companyProfile', 'filters'))
+            ->setPaper('a4', 'landscape');
+
+        return $pdf->download('invoice-listing-' . now()->format('Ymd-His') . '.pdf');
     }
 
     public function downloadPdf($id)

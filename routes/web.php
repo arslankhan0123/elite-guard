@@ -1205,6 +1205,8 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::post('/duplicate/{id}', [InvoiceController::class, 'duplicate'])->name('invoices.duplicateCreate');
         Route::get('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoices.delete');
         Route::get('/download-pdf/{id}', [InvoiceController::class, 'downloadPdf'])->name('invoices.downloadPdf');
+        Route::get('/export-excel', [InvoiceController::class, 'exportExcel'])->name('invoices.exportExcel');
+        Route::get('/export-pdf', [InvoiceController::class, 'exportPdf'])->name('invoices.exportPdf');
         Route::get('/send-email/{id}', [InvoiceController::class, 'sendEmail'])->name('invoices.sendEmail');
         Route::get('/sites-by-company/{company_id}', [InvoiceController::class, 'getSitesByCompany'])->name('invoices.sitesByCompany');
         Route::get('/next-number', [InvoiceController::class, 'getNextInvoiceNumber'])->name('invoices.nextNumber');

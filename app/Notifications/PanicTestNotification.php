@@ -10,7 +10,7 @@ use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 class PanicTestNotification extends Notification
 {
-    use Queueable;
+    use Queueable, \App\Notifications\Concerns\CallStyleFcm;
 
     public const TITLE = 'Panic Alert Test';
     public const BODY  = 'We are testing the panic alert system. This is not a real notification. No action is needed.';
@@ -35,7 +35,8 @@ class PanicTestNotification extends Notification
             'type' => 'panic_test',
             'sender_name' => $this->senderName,
             'is_test' => 'true',
-        ]);
+        ] + $this->callStyleData())
+        ->custom($this->callStyleOptions());
     }
 
     public function toArray(object $notifiable): array
