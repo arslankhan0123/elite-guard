@@ -162,11 +162,10 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             return $shift->start_time && $shift->end_time
                 && \Carbon\Carbon::parse($shift->end_time)->lessThanOrEqualTo(\Carbon\Carbon::parse($shift->start_time));
         };
-        // Shifts of the selected day + overnight shifts that started the day before
-        // (they are still running / finished this morning, so they show with their FULL tours).
-        $keepShift = function ($shift) use ($selectedDateStr, $isOvernightShift) {
-            $d = \Carbon\Carbon::parse($shift->date)->toDateString();
-            return $d === $selectedDateStr || $isOvernightShift($shift);
+        // Only shifts that START on the selected date (overnight shifts of the previous day are NOT shown here;
+        // pick that earlier date to see them). An overnight shift of the selected date still shows its full tours.
+        $keepShift = function ($shift) use ($selectedDateStr) {
+            return \Carbon\Carbon::parse($shift->date)->toDateString() === $selectedDateStr;
         };
 
         $dailyShiftTours = collect();
