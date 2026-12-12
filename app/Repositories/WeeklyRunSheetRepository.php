@@ -82,7 +82,16 @@ class WeeklyRunSheetRepository
             
             if (isset($sheetArray['entries'])) {
                 $totalEntries = count($sheetArray['entries']);
+                // same-site tours of today: 1 of 2, 2 of 2 ...
+                $siteTotals = array_count_values(array_column($sheetArray['entries'], 'site_id'));
+                $siteSeen = [];
                 foreach ($sheetArray['entries'] as &$entry) {
+                    $siteKey = $entry['site_id'];
+                    $siteSeen[$siteKey] = ($siteSeen[$siteKey] ?? 0) + 1;
+                    $entry['occurrence_no'] = $siteSeen[$siteKey];
+                    $entry['occurrence_total'] = $siteTotals[$siteKey] ?? 1;
+                    $entry['occurrence'] = $entry['occurrence_no'] . ' of ' . $entry['occurrence_total'];
+
                     $scannedTagIds = collect($entry['scans'] ?? [])
                         ->pluck('nfc_tag_id')
                         ->map(fn($id) => (int)$id)

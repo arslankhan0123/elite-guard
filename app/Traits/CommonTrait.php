@@ -244,6 +244,9 @@ trait CommonTrait
 
         $entries = $weeklyRunSheet->entries->where('day_of_week', $dayOfWeek)->sortBy('sequence');
 
+        $siteTotals = $entries->groupBy('site_id')->map->count();
+        $siteSeen = [];
+
         foreach ($entries as $entry) {
             $startTime = $entry->start_time ?: $shift->start_time;
             $endTime = $entry->end_time ?: $shift->end_time;
@@ -261,36 +264,38 @@ trait CommonTrait
                 $durationStr = $mins > 0 ? "{$hours}h {$mins}m" : "{$hours}h";
             }
 
-            // One run sheet row per occurrence: quantity 5 => "1 of 5" ... "5 of 5"; quantity 1 => "1 of 1"
-            $quantity = max(1, (int) ($entry->quantity ?? 1));
+            // One run sheet row per tour (entry). "occurrence" tells which one of the same-site tours of the day this is:
+            // e.g. 3 tours at Sunridge today => "1 of 3", "2 of 3", "3 of 3"; a single tour at a site => "1 of 1".
+            $siteId = (int) $entry->site_id;
+            $siteSeen[$siteId] = ($siteSeen[$siteId] ?? 0) + 1;
+            $occurrenceNo = $siteSeen[$siteId];
+            $occurrenceTotal = $siteTotals[$siteId] ?? 1;
 
-            for ($occurrence = 1; $occurrence <= $quantity; $occurrence++) {
-                RunSheet::updateOrCreate(
-                    [
-                        'user_id'                   => $userId,
-                        'shift_id'                  => $shift->id,
-                        'weekly_run_sheet_entry_id' => $entry->id,
-                        'occurrence_no'             => $occurrence,
-                    ],
-                    [
-                        'site_id'        => $entry->site_id,
-                        'date'           => $shiftDateStr,
-                        'start_time'     => $startTime,
-                        'end_time'       => $endTime,
-                        'run_sheet_name' => $entry->tour_name ?: $weeklyRunSheet->name,
-                        'duration'       => $durationStr,
-                        'job_type'       => 'Mobile Patrol',
-                        'sequence'       => (string) $entry->sequence,
-                        'occurrence'     => "{$occurrence} of {$quantity}",
-                    ]
-                );
-            }
+            $runSheet = RunSheet::updateOrCreate(
+                [
+                    'user_id'                   => $userId,
+                    'shift_id'                  => $shift->id,
+                    'weekly_run_sheet_entry_id' => $entry->id,
+                ],
+                [
+                    'site_id'        => $entry->site_id,
+                    'date'           => $shiftDateStr,
+                    'start_time'     => $startTime,
+                    'end_time'       => $endTime,
+                    'run_sheet_name' => $entry->tour_name ?: $weeklyRunSheet->name,
+                    'duration'       => $durationStr,
+                    'job_type'       => 'Mobile Patrol',
+                    'sequence'       => (string) $entry->sequence,
+                    'occurrence_no'  => $occurrenceNo,
+                    'occurrence'     => "{$occurrenceNo} of {$occurrenceTotal}",
+                ]
+            );
 
-            // Quantity was reduced after an earlier sync: drop the extra occurrences that have no scans yet
+            // Clean up extra rows left by the earlier quantity-based sync (only ones without scans)
             RunSheet::where('user_id', $userId)
                 ->where('shift_id', $shift->id)
                 ->where('weekly_run_sheet_entry_id', $entry->id)
-                ->where('occurrence_no', '>', $quantity)
+                ->where('id', '!=', $runSheet->id)
                 ->doesntHave('scans')
                 ->get()
                 ->each->delete();
