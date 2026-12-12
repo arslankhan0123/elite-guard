@@ -67,7 +67,7 @@
                                                 {{ $employee->user->role }}
                                             </span>
                                         </td>
-                                        <td style="white-space: nowrap;">{{ $employee->user->candidate?->phone ?: ($employee->phone ?: 'N/A') }}</td>
+                                        <td style="white-space: nowrap;">{{ $employee->user->candidate?->phone ?: ($employee->phone ?: 'N/A') }}@if($employee->user->candidate?->city)<div class="small text-muted"><i class="mdi mdi-map-marker-outline"></i> {{ $employee->user->candidate->city }}</div>@endif</td>
                                         <td style="min-width: 130px;">
                                             <div class="d-flex justify-content-between small mb-1">
                                                 <span>{{ $employee->user->profile_completion['percentage'] }}%</span>

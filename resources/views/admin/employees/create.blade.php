@@ -231,8 +231,13 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">City</label>
-                                    <input type="text" name="city" class="form-control" value="{{ old('city') }}">
-                                    @error('city')
+                                    <select name="city_id" id="citySelect" class="form-select">
+                                        <option value="">-- Select City (optional) --</option>
+                                        @foreach($cities as $cityOption)
+                                            <option value="{{ $cityOption->id }}" data-province="{{ $cityOption->province }}" {{ (string) old('city_id') === (string) $cityOption->id ? 'selected' : '' }}>{{ $cityOption->name }}{{ $cityOption->province ? ', ' . $cityOption->province : '' }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('city_id')
                                         <div class="text-danger mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
@@ -606,5 +611,16 @@
             });
         });
     });
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const citySelect = document.getElementById('citySelect');
+    const provinceInput = document.querySelector('input[name="province"]');
+    if (!citySelect || !provinceInput) return;
+    citySelect.addEventListener('change', function () {
+        const province = citySelect.options[citySelect.selectedIndex]?.dataset.province || '';
+        if (province && !provinceInput.value.trim()) provinceInput.value = province;
+    });
+});
 </script>
 @endsection

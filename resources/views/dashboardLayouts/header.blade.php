@@ -232,7 +232,7 @@
                         @endif
 
                         @if(Auth::user()->hasAdminPermission('inventory', 'list') && (Auth::user()->hasAdminPermission('cities', 'list') || Auth::user()->hasAdminPermission('uniforms', 'list') || Auth::user()->hasAdminPermission('uniform-assignments', 'list')))
-                        <!-- <li class="nav-item dropdown">
+                        <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-inventory" role="button"
                                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                 <i class="icon nav-icon" data-feather="package"></i>
@@ -256,20 +256,20 @@
                                 </a>
                                 @endif
                             </div>
-                        </li> -->
+                        </li>
                         @endif
 
 
 
 
                         @if(Auth::user()->hasAdminPermission('trash', 'list'))
-                        <!-- <li class="nav-item dropdown">
+                        <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle arrow-none" href="{{ route('trash.index') }}"
                                 id="topnav-trash" role="button" aria-haspopup="true" aria-expanded="false">
                                 <i class="icon nav-icon" data-feather="trash-2"></i>
                                 <span data-key="t-trash">Trash</span>
                             </a>
-                        </li> -->
+                        </li>
                         @endif
                         @if(Auth::user()->hasAdminPermission('panic-test', 'list'))
                         <li class="nav-item">
