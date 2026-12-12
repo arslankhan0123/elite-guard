@@ -447,7 +447,7 @@
                                     </div>
                                     <div>
                                         <h4 class="fw-bold mb-0">SMTP Settings</h4>
-                                        <p class="text-muted mb-0 small">Save outgoing email server credentials for this company. The password is encrypted before storage; these settings are not used to send email yet.</p>
+                                        <p class="text-muted mb-0 small">Outgoing email server for this company. Passwords and client secrets are encrypted before storage.</p>
                                     </div>
                                 </div>
 
@@ -461,6 +461,14 @@
                                 <form method="post" action="{{ route('profile.smtp-settings.update') }}">
                                     @csrf
                                     <div class="row g-4">
+                                        <div class="col-12">
+                                            <label for="smtp_auth_type" class="form-label fw-semibold">Authentication</label>
+                                            <select id="smtp_auth_type" name="smtp_auth_type" class="form-select @error('smtp_auth_type') is-invalid @enderror" required>
+                                                <option value="password" {{ old('smtp_auth_type', $smtpSettings['auth_type']) !== 'oauth' ? 'selected' : '' }}>Username &amp; password</option>
+                                                <option value="oauth" {{ old('smtp_auth_type', $smtpSettings['auth_type']) === 'oauth' ? 'selected' : '' }}>Microsoft 365 OAuth 2.0</option>
+                                            </select>
+                                            @error('smtp_auth_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                        </div>
                                         <div class="col-md-6">
                                             <label for="smtp_host" class="form-label fw-semibold">SMTP Host</label>
                                             <input type="text" id="smtp_host" name="smtp_host" class="form-control @error('smtp_host') is-invalid @enderror" value="{{ old('smtp_host', $smtpSettings['host']) }}" placeholder="smtp.example.com" autocomplete="off" required>
@@ -485,7 +493,7 @@
                                             <input type="text" id="smtp_username" name="smtp_username" class="form-control @error('smtp_username') is-invalid @enderror" value="{{ old('smtp_username', $smtpSettings['username']) }}" autocomplete="off">
                                             @error('smtp_username') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                         </div>
-                                        <div class="col-md-6">
+                                        <div class="col-md-6 smtp-password-only">
                                             <label for="smtp_password" class="form-label fw-semibold">SMTP Password</label>
                                             <input type="password" id="smtp_password" name="smtp_password" class="form-control @error('smtp_password') is-invalid @enderror" value="" placeholder="{{ $smtpSettings['password_configured'] ? 'Saved — leave blank to keep current password' : 'Enter SMTP password' }}" autocomplete="new-password">
                                             @error('smtp_password') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -495,6 +503,21 @@
                                                     <label class="form-check-label small text-muted" for="smtp_clear_password">Clear the saved SMTP password</label>
                                                 </div>
                                             @endif
+                                        </div>
+                                        <div class="col-md-6 smtp-oauth-only">
+                                            <label for="smtp_oauth_client_secret" class="form-label fw-semibold">Client Secret (Value)</label>
+                                            <input type="password" id="smtp_oauth_client_secret" name="smtp_oauth_client_secret" class="form-control @error('smtp_oauth_client_secret') is-invalid @enderror" value="" placeholder="{{ $smtpSettings['secret_configured'] ? 'Saved — leave blank to keep current secret' : 'Enter client secret value' }}" autocomplete="new-password">
+                                            @error('smtp_oauth_client_secret') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                        </div>
+                                        <div class="col-md-6 smtp-oauth-only">
+                                            <label for="smtp_oauth_tenant_id" class="form-label fw-semibold">Tenant ID</label>
+                                            <input type="text" id="smtp_oauth_tenant_id" name="smtp_oauth_tenant_id" class="form-control @error('smtp_oauth_tenant_id') is-invalid @enderror" value="{{ old('smtp_oauth_tenant_id', $smtpSettings['tenant_id']) }}" autocomplete="off">
+                                            @error('smtp_oauth_tenant_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                        </div>
+                                        <div class="col-md-6 smtp-oauth-only">
+                                            <label for="smtp_oauth_client_id" class="form-label fw-semibold">Application (Client) ID</label>
+                                            <input type="text" id="smtp_oauth_client_id" name="smtp_oauth_client_id" class="form-control @error('smtp_oauth_client_id') is-invalid @enderror" value="{{ old('smtp_oauth_client_id', $smtpSettings['client_id']) }}" autocomplete="off">
+                                            @error('smtp_oauth_client_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                         </div>
                                         <div class="col-md-6">
                                             <label for="smtp_from_address" class="form-label fw-semibold">From Email Address</label>
@@ -511,6 +534,30 @@
                                         <button type="submit" class="btn-save">
                                             <i class="mdi mdi-content-save me-1"></i> Save SMTP Settings
                                         </button>
+                                    </div>
+                                </form>
+
+                                <hr class="my-4">
+                                <h5 class="fw-bold mb-1">Send Test Email</h5>
+                                <p class="text-muted small">Uses the saved settings, so save any changes first.</p>
+
+                                @if(session('smtp_test_success'))
+                                    <div class="alert alert-success rounded-3">{{ session('smtp_test_success') }}</div>
+                                @endif
+                                @if(session('smtp_test_error'))
+                                    <div class="alert alert-danger rounded-3">{{ session('smtp_test_error') }}</div>
+                                @endif
+
+                                <form method="post" action="{{ route('profile.smtp-settings.test') }}">
+                                    @csrf
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <input type="email" name="test_email" class="form-control @error('test_email') is-invalid @enderror" value="{{ old('test_email') }}" placeholder="recipient@example.com" required>
+                                            @error('test_email') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                        </div>
+                                        <div class="col-md-6">
+                                            <button type="submit" class="btn-save">Send Test Email</button>
+                                        </div>
                                     </div>
                                 </form>
                             </div>
@@ -619,6 +666,15 @@
             var triggerEl = document.querySelector('#tab-security');
             bootstrap.Tab.getOrCreateInstance(triggerEl).show();
         @endif
+
+        // Show only the fields that belong to the chosen SMTP authentication type
+        var toggleSmtpAuth = function() {
+            var oauth = $('#smtp_auth_type').val() === 'oauth';
+            $('.smtp-oauth-only').toggle(oauth);
+            $('.smtp-password-only').toggle(!oauth);
+        };
+        $('#smtp_auth_type').on('change', toggleSmtpAuth);
+        toggleSmtpAuth();
 
         // Logo file preview
         $('#company_logo').on('change', function() {

@@ -1296,6 +1296,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/timezone', [ProfileController::class, 'updateTimezone'])->name('profile.timezone.update');
     Route::post('/profile/company-settings', [ProfileController::class, 'updateCompanySettings'])->name('profile.company-settings.update');
     Route::post('/profile/smtp-settings', [ProfileController::class, 'updateSmtpSettings'])->name('profile.smtp-settings.update');
+    Route::post('/profile/smtp-test', [ProfileController::class, 'sendSmtpTest'])->middleware('throttle:5,1')->name('profile.smtp-settings.test');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 

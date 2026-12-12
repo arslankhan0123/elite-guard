@@ -7,8 +7,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use App\Services\ProfileCompletionService;
+use App\Services\TenantMailSender;
 use App\Services\TenantService;
 
 class ProfileController extends Controller
@@ -66,6 +69,10 @@ class ProfileController extends Controller
                 'from_address' => \App\Models\Setting::get('smtp_from_address', ''),
                 'from_name' => \App\Models\Setting::get('smtp_from_name', ''),
                 'password_configured' => $smtpPasswordStored,
+                'auth_type' => \App\Models\Setting::get('smtp_auth_type', 'password'),
+                'tenant_id' => \App\Models\Setting::get('smtp_oauth_tenant_id', ''),
+                'client_id' => \App\Models\Setting::get('smtp_oauth_client_id', ''),
+                'secret_configured' => (bool) \App\Models\Setting::get('smtp_oauth_client_secret_encrypted', ''),
             ],
         ]);
     }
@@ -170,16 +177,33 @@ class ProfileController extends Controller
     {
         abort_unless($request->user()->role === 'SuperAdmin', 403);
 
-        $validated = $request->validate([
-            'smtp_host' => ['required', 'string', 'max:255'],
+        $oauth = $request->input('smtp_auth_type') === 'oauth';
+        $secretStored = (bool) \App\Models\Setting::get('smtp_oauth_client_secret_encrypted', '');
+
+        $validator = Validator::make($request->all(), [
+            'smtp_auth_type' => ['required', 'in:password,oauth'],
+            // With OAuth the access token must only ever be sent to Microsoft, over TLS
+            'smtp_host' => ['required', 'string', 'max:255', ...($oauth ? ['in:smtp.office365.com'] : [])],
             'smtp_port' => ['required', 'integer', 'between:1,65535'],
-            'smtp_encryption' => ['required', 'in:tls,ssl,none'],
-            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_encryption' => ['required', $oauth ? 'in:tls' : 'in:tls,ssl,none'],
+            'smtp_username' => [$oauth ? 'required' : 'nullable', 'string', 'max:255'],
             'smtp_password' => ['nullable', 'string', 'max:1000'],
             'smtp_from_address' => ['required', 'email', 'max:255'],
             'smtp_from_name' => ['required', 'string', 'max:255'],
             'smtp_clear_password' => ['nullable', 'boolean'],
+            'smtp_oauth_tenant_id' => [$oauth ? 'required' : 'nullable', 'uuid'],
+            'smtp_oauth_client_id' => [$oauth ? 'required' : 'nullable', 'uuid'],
+            'smtp_oauth_client_secret' => [$oauth && ! $secretStored ? 'required' : 'nullable', 'string', 'max:1000'],
         ]);
+
+        if ($validator->fails()) {
+            // Never keep secrets in the session
+            return Redirect::route('profile.edit', ['tab' => 'smtp'])
+                ->withErrors($validator)
+                ->withInput($request->except(['smtp_password', 'smtp_oauth_client_secret']));
+        }
+
+        $validated = $validator->validated();
 
         foreach (['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username', 'smtp_from_address', 'smtp_from_name'] as $key) {
             \App\Models\Setting::set($key, $validated[$key] ?? '');
@@ -194,6 +218,52 @@ class ProfileController extends Controller
             );
         }
 
+        foreach (['smtp_auth_type', 'smtp_oauth_tenant_id', 'smtp_oauth_client_id'] as $key) {
+            \App\Models\Setting::set($key, $validated[$key] ?? '');
+        }
+
+        if ($request->filled('smtp_oauth_client_secret')) {
+            \App\Models\Setting::set(
+                'smtp_oauth_client_secret_encrypted',
+                \Illuminate\Support\Facades\Crypt::encryptString($validated['smtp_oauth_client_secret'])
+            );
+        }
+
         return Redirect::route('profile.edit', ['tab' => 'smtp'])->with('status', 'smtp-settings-updated');
+    }
+
+    /**
+     * Send a test email using the SAVED SMTP settings.
+     */
+    public function sendSmtpTest(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->role === 'SuperAdmin', 403);
+
+        $back = Redirect::route('profile.edit', ['tab' => 'smtp']);
+
+        $validator = Validator::make($request->all(), [
+            'test_email' => ['required', 'email', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $back->withErrors($validator)->withInput($request->only('test_email'));
+        }
+
+        $to = $validator->validated()['test_email'];
+
+        try {
+            TenantMailSender::sendHtml(
+                $to,
+                null,
+                'SMTP test email',
+                '<p>This is a test email. Your SMTP settings are working.</p>'
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $back->with('smtp_test_error', Str::limit($e->getMessage(), 600))->withInput(['test_email' => $to]);
+        }
+
+        return $back->with('smtp_test_success', "Test email sent to {$to}.");
     }
 }
