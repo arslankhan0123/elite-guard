@@ -246,8 +246,25 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">City</label>
-                                    <input type="text" name="city" class="form-control" value="{{ old('city', $candidate->city ?? '') }}">
-                                    @error('city')
+                                    @php
+                                        $savedCityId = old('city_id', $candidate->city_id ?? null);
+                                        $legacyCity  = trim((string) ($candidate->city ?? ''));
+                                        if (!$savedCityId && $legacyCity !== '') {
+                                            $match = $cities->first(fn ($c) => strcasecmp($c->name, $legacyCity) === 0);
+                                            $savedCityId = $match?->id;
+                                        }
+                                        $showLegacy = !$savedCityId && $legacyCity !== '';
+                                    @endphp
+                                    <select name="city_id" id="citySelect" class="form-select">
+                                        <option value="">-- Select City (optional) --</option>
+                                        @if($showLegacy)
+                                            <option value="__keep" selected>{{ $legacyCity }} (not in City list)</option>
+                                        @endif
+                                        @foreach($cities as $cityOption)
+                                            <option value="{{ $cityOption->id }}" data-province="{{ $cityOption->province }}" {{ (string) $savedCityId === (string) $cityOption->id ? 'selected' : '' }}>{{ $cityOption->name }}{{ $cityOption->province ? ', ' . $cityOption->province : '' }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('city_id')
                                         <div class="text-danger mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
@@ -739,5 +756,16 @@
             });
         });
     });
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const citySelect = document.getElementById('citySelect');
+    const provinceInput = document.querySelector('input[name="province"]');
+    if (!citySelect || !provinceInput) return;
+    citySelect.addEventListener('change', function () {
+        const province = citySelect.options[citySelect.selectedIndex]?.dataset.province || '';
+        if (province && !provinceInput.value.trim()) provinceInput.value = province;
+    });
+});
 </script>
 @endsection

@@ -20,12 +20,18 @@ class EmployeeCandidate extends Model
         'email',
         'address',
         'city',
+        'city_id',
         'province',
         'postal_code',
         'emergency_contact_name',
         'emergency_contact_phone',
         'profile_picture',
     ];
+
+    public function cityRecord()
+    {
+        return $this->belongsTo(City::class, 'city_id')->withTrashed();
+    }
 
     public function user()
     {

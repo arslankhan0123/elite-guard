@@ -19,8 +19,11 @@
     $badge = function ($st) {
         $map = [
             'Completed'   => ['success','Completed'],
-            'In Progress' => ['warning','In Progress'],
-            'Not Started' => ['danger','Not Started'],
+            'Partial'     => ['warning','Partial'],
+            'Missed'      => ['danger','Missed'],
+            'Pending'     => ['secondary','Pending'],
+            'In Progress' => ['warning','Partial'],
+            'Not Started' => ['danger','Missed'],
             'No Items'    => ['secondary','No Items'],
             'No Tags'     => ['secondary','No Tags'],
         ];
@@ -62,8 +65,16 @@
         }
         $html = '';
         foreach ($shifts as $sh) {
-            $deg = ($sh['percent'] ?? 0) * 3.6;
-            $rc  = $ringColor($sh['percent'] ?? 0);
+            // 3-colour ring: green = completed tours, orange = partial, red = missed, grey = pending / rest
+            $tourList  = collect($sh['tours'] ?? []);
+            $totalT    = max(1, $tourList->count());
+            $cntDone   = $tourList->where('status', 'Completed')->count();
+            $cntPart   = $tourList->where('status', 'Partial')->count();
+            $cntMiss   = $tourList->where('status', 'Missed')->count();
+            $a1 = round($cntDone / $totalT * 360, 2);
+            $a2 = round(($cntDone + $cntPart) / $totalT * 360, 2);
+            $a3 = round(($cntDone + $cntPart + $cntMiss) / $totalT * 360, 2);
+            $ringBg = 'conic-gradient(#198754 0deg '.$a1.'deg,#fd7e14 '.$a1.'deg '.$a2.'deg,#dc3545 '.$a2.'deg '.$a3.'deg,#e9ecef '.$a3.'deg 360deg)';
             $overnight = !empty($sh['is_overnight'])
                 ? '<span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-0 ms-1" style="font-size:0.65rem;">Overnight</span>' : '';
             $ends = !empty($sh['is_overnight']) ? ' · <span class="text-info">'.e($sh['start_date'] ?? '').' &rarr; '.e($sh['end_date']).'</span>' : '';
@@ -76,10 +87,14 @@
             $html .= '<div class="flex-grow-1">';
             $html .= '<div class="fw-semibold text-dark">'.e($sh['shift_name']).' <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0" style="font-size:0.65rem;">'.e($typeLabel).'</span>'.$overnight.'</div>';
             $html .= '<div class="text-muted" style="font-size:0.78rem;"><i data-feather="user" style="width:12px;height:12px;"></i> '.e($sh['guard_name']).' · <i data-feather="clock" style="width:12px;height:12px;"></i> '.e($sh['time_range']).$ends.'</div>';
-            $html .= '<div class="mt-1" style="font-size:0.74rem;"><span class="fw-semibold text-dark">'.$sh['scanned'].'</span> of <span class="fw-semibold text-dark">'.$sh['total'].'</span> tours completed</div>';
+            $html .= '<div class="mt-1 d-flex flex-wrap gap-2" style="font-size:0.74rem;">'
+                   . '<span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#198754;"></span><span class="fw-semibold text-dark">'.$cntDone.'</span> Completed</span>'
+                   . '<span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#fd7e14;"></span><span class="fw-semibold text-dark">'.$cntPart.'</span> Partial</span>'
+                   . '<span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#dc3545;"></span><span class="fw-semibold text-dark">'.$cntMiss.'</span> Missed</span>'
+                   . '<span class="text-muted">of '.$sh['total'].' tours</span></div>';
             $html .= '</div>';
             $html .= '<div class="d-flex align-items-center gap-2">';
-            $html .= '<div style="width:46px;height:46px;border-radius:50%;background:conic-gradient('.$rc.' '.$deg.'deg,#e9ecef '.$deg.'deg);display:inline-flex;align-items:center;justify-content:center;">'
+            $html .= '<div style="width:46px;height:46px;border-radius:50%;background:'.$ringBg.';display:inline-flex;align-items:center;justify-content:center;">'
                    . '<div style="width:34px;height:34px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;">'
                    . '<span style="font-size:0.58rem;font-weight:700;color:#333;line-height:1;">'.$sh['scanned'].'/'.$sh['total'].'</span>'
                    . '<span style="font-size:0.5rem;color:#888;line-height:1;">'.$sh['percent'].'%</span></div></div>';

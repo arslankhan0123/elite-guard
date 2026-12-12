@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\City;
 use App\Models\Employee;
 use App\Models\Site;
 use App\Models\User;
@@ -53,7 +54,26 @@ class EmployeeController extends Controller
 
     public function create()
     {
-        return view('admin.employees.create');
+        $cities = City::where('status', true)->orderBy('name')->get();
+        return view('admin.employees.create', compact('cities'));
+    }
+
+    /**
+     * City comes from the City module and is optional. "__keep" = leave a legacy free-text city untouched.
+     */
+    private function cityFields(Request $request): array
+    {
+        $value = $request->input('city_id');
+
+        if ($value === '__keep') {
+            return [];
+        }
+
+        if ($value && ($city = City::find((int) $value))) {
+            return ['city_id' => $city->id, 'city' => $city->name];
+        }
+
+        return ['city_id' => null, 'city' => null];
     }
 
     public function store(Request $request)
@@ -102,7 +122,7 @@ class EmployeeController extends Controller
                 'phone' => $request->phone,
                 'email' => $request->email_personal, // personal email from form if different
                 'address' => $request->address,
-                'city' => $request->city,
+                ...$this->cityFields($request),
                 'province' => $request->province,
                 'postal_code' => $request->postal_code,
                 'emergency_contact_name' => $request->emergency_contact_name,
@@ -227,7 +247,8 @@ class EmployeeController extends Controller
     public function edit($id)
     {
         $employee = Employee::with(['user', 'user.candidate', 'user.bankDetail', 'user.licenseDetail', 'user.availability', 'user.officeDetail'])->findOrFail($id);
-        return view('admin.employees.edit', compact('employee'));
+        $cities = City::where('status', true)->orderBy('name')->get();
+        return view('admin.employees.edit', compact('employee', 'cities'));
     }
 
     public function update(Request $request, $id)
@@ -286,7 +307,7 @@ class EmployeeController extends Controller
                 'phone' => $request->phone,
                 'email' => $request->email_personal,
                 'address' => $request->address,
-                'city' => $request->city,
+                ...$this->cityFields($request),
                 'province' => $request->province,
                 'postal_code' => $request->postal_code,
                 'emergency_contact_name' => $request->emergency_contact_name,

@@ -115,7 +115,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             return $at && $at->gte($ws) && $at->lt($we);
         };
         // One tour row. $requiredIds = tags selected on the site tour (null => all site tags).
-        $buildTour = function ($row, $requiredIds = null) {
+        $buildTour = function ($row, $requiredIds = null) use ($tz) {
             $siteTags = $row->site?->nfcTags ?? collect();
             $required = (is_array($requiredIds) && count($requiredIds) > 0)
                 ? $siteTags->filter(fn ($t) => in_array($t->id, $requiredIds))
@@ -126,10 +126,22 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
                 ? $row->scans->pluck('nfc_tag_id')->unique()->filter(fn ($id) => in_array($id, $requiredList))->count()
                 : 0;
             $tp = $totalTags > 0 ? round(($scannedTags / $totalTags) * 100) : 0;
+            // Tour has ended? (an end time at/before the start time means it finishes after midnight)
+            $tourEnded = false;
+            if ($row->date && $row->end_time) {
+                $dayStr  = \Carbon\Carbon::parse($row->date)->toDateString();
+                $tStart  = \Carbon\Carbon::parse($dayStr . ' ' . ($row->start_time ?: '00:00:00'), $tz);
+                $tEnd    = \Carbon\Carbon::parse($dayStr . ' ' . $row->end_time, $tz);
+                if ($tEnd->lessThanOrEqualTo($tStart)) { $tEnd->addDay(); }
+                $tourEnded = $tEnd->lt(\Carbon\Carbon::now($tz));
+            }
+            // 3 categories: Completed (all tags) / Partial (some tags) / Missed (no tags and the tour time is over).
+            // A tour that has not reached its end time yet and has no scans is just "Pending".
             if ($totalTags === 0)               { $ts = 'No Tags'; }
-            elseif ($scannedTags === 0)         { $ts = 'Not Started'; }
             elseif ($scannedTags >= $totalTags) { $ts = 'Completed'; }
-            else                                { $ts = 'In Progress'; }
+            elseif ($scannedTags > 0)           { $ts = 'Partial'; }
+            elseif ($tourEnded)                 { $ts = 'Missed'; }
+            else                                { $ts = 'Pending'; }
             $time = ($row->start_time && $row->end_time)
                 ? \Carbon\Carbon::parse($row->start_time)->format('g:i A') . ' - ' . \Carbon\Carbon::parse($row->end_time)->format('g:i A')
                 : '';
@@ -147,12 +159,14 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         $summarize = function ($tours) {
             $total   = $tours->count();
             $done    = $tours->where('status', 'Completed')->count();
-            $started = $tours->filter(fn ($t) => $t['scanned_tags'] > 0)->count();
+            $partial = $tours->where('status', 'Partial')->count();
+            $missed  = $tours->where('status', 'Missed')->count();
             $percent = $total > 0 ? round(($done / $total) * 100) : 0;
-            if ($total === 0)          { $status = 'No Items'; }
-            elseif ($done >= $total)   { $status = 'Completed'; }
-            elseif ($started === 0)    { $status = 'Not Started'; }
-            else                       { $status = 'In Progress'; }
+            if ($total === 0)                   { $status = 'No Items'; }
+            elseif ($done >= $total)            { $status = 'Completed'; }
+            elseif ($done > 0 || $partial > 0)  { $status = 'Partial'; }
+            elseif ($missed > 0)                { $status = 'Missed'; }
+            else                                { $status = 'Pending'; }
             return [$done, $total, $percent, $status];
         };
 
@@ -162,11 +176,10 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             return $shift->start_time && $shift->end_time
                 && \Carbon\Carbon::parse($shift->end_time)->lessThanOrEqualTo(\Carbon\Carbon::parse($shift->start_time));
         };
-        // Shifts of the selected day + overnight shifts that started the day before
-        // (they are still running / finished this morning, so they show with their FULL tours).
-        $keepShift = function ($shift) use ($selectedDateStr, $isOvernightShift) {
-            $d = \Carbon\Carbon::parse($shift->date)->toDateString();
-            return $d === $selectedDateStr || $isOvernightShift($shift);
+        // Only shifts that START on the selected date (overnight shifts of the previous day are NOT shown here;
+        // pick that earlier date to see them). An overnight shift of the selected date still shows its full tours.
+        $keepShift = function ($shift) use ($selectedDateStr) {
+            return \Carbon\Carbon::parse($shift->date)->toDateString() === $selectedDateStr;
         };
 
         $dailyShiftTours = collect();
