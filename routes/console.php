@@ -20,3 +20,6 @@ Schedule::command('shifts:check-missed-clockouts')->everyFiveMinutes();
 
 // Add tax_rate column to invoice_items across all tenant DBs (safe to run daily — skips if already done)
 Schedule::command('tenants:add-tax-rate')->dailyAt('08:05');
+
+// Employee document expiry reminders - Work Eligibility, Security & Driver's License (7 days .. today) - daily at 12:30 AM
+// Schedule::command('employees:document-expiry')->dailyAt('00:30');
