@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CompanyApiController;
+use App\Http\Controllers\Api\CityApiController;
 use App\Http\Controllers\Api\DocumentsApiController;
 use App\Http\Controllers\Api\ForgotPasswordApiController;
 use App\Http\Controllers\Api\FormsApiController;
@@ -54,6 +55,10 @@ Route::middleware('auth:api')->group(function () {
 
     Route::group(['prefix' => '/company'], function () {
         Route::get('/', [CompanyApiController::class, 'index']);
+    });
+
+    Route::group(['prefix' => '/cities'], function () {
+        Route::get('/', [CityApiController::class, 'index']);
     });
 
     Route::group(['prefix' => '/sites'], function () {
