@@ -72,23 +72,6 @@ class SendDocumentExpiryReminders extends Command
             throw new \InvalidArgumentException('Invalid --type. Use: ' . implode(', ', array_keys(self::TYPES)));
         }
 
-        foreach (self::TYPES as $key => $cfg) {
-            if ($only && $only !== $key) {
-                continue;
-            }
-            try {
-                $this->processType($tenant, $cfg);
-            } catch (\Throwable $e) {
-                $this->warn("[{$tenant->name}] {$cfg[2]} FAILED: " . $e->getMessage());
-                Log::warning("[DocumentExpiry] {$tenant->name} / {$cfg[2]}: " . $e->getMessage());
-            }
-        }
-    }
-
-    private function processType(Tenant $tenant, array $cfg): void
-    {
-        [$expiryCol, $numberCol, $docLabel, $numberLabel] = $cfg;
-
         $tz    = Setting::get('timezone', config('app.timezone', 'UTC'));
         $today = $this->option('date')
             ? Carbon::parse($this->option('date'), $tz)->startOfDay()
@@ -100,20 +83,50 @@ class SendDocumentExpiryReminders extends Command
             $dateMap[$today->copy()->addDays($days)->toDateString()] = $days;
         }
 
-        $licenses = EmployeeLicenseDetail::with('user')
-            ->whereNotNull($expiryCol)
-            ->whereIn(DB::raw("DATE(`{$expiryCol}`)"), array_keys($dateMap))
-            ->get()
-            ->filter(fn ($l) => $l->user && ! $l->user->trashed());
+        // One row per employee per expiring document
+        $rows = [];
+        foreach (self::TYPES as $key => [$expiryCol, $numberCol, $docLabel]) {
+            if ($only && $only !== $key) {
+                continue;
+            }
 
-        if ($licenses->isEmpty()) {
-            $this->line("[{$tenant->name}] {$docLabel}: nothing expiring.");
+            $licenses = EmployeeLicenseDetail::with('user')
+                ->whereNotNull($expiryCol)
+                ->whereIn(DB::raw("DATE(`{$expiryCol}`)"), array_keys($dateMap))
+                ->get()
+                ->filter(fn ($l) => $l->user && ! $l->user->trashed());
+
+            foreach ($licenses as $l) {
+                $expiry = Carbon::parse($l->{$expiryCol});
+                $days   = $dateMap[$expiry->toDateString()] ?? null;
+                if ($days === null) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'name'      => $l->user->name,
+                    'email'     => $l->user->email,
+                    'document'  => $docLabel,
+                    'number'    => $l->{$numberCol},
+                    'expiry'    => $expiry->format('d M Y'),
+                    'days'      => $days,
+                    'is_active' => (bool) $l->user->status,
+                ];
+            }
+        }
+
+        if (! $rows) {
+            $this->line("[{$tenant->name}] nothing expiring.");
             return;
         }
 
-        // SuperAdmins of this tenant (all of them get every email)
+        // Soonest first, then by employee name
+        usort($rows, fn ($a, $b) => [$a['days'], $a['name'], $a['document']] <=> [$b['days'], $b['name'], $b['document']]);
+
+        // SuperAdmins of this tenant (all of them get the email)
         $emails = User::where('role', 'SuperAdmin')
             ->where('status', true)
+            ->where('email', 'arslan.devsspace@gmail.com') // TEST ONLY - remove this line to email ALL SuperAdmins
             ->whereNotNull('email')
             ->get()
             ->pluck('email')
@@ -127,60 +140,47 @@ class SendDocumentExpiryReminders extends Command
 
         if ($emails->isEmpty()) {
             $this->warn("[{$tenant->name}] no valid SuperAdmin email - skipped.");
-            Log::warning("[DocumentExpiry] {$tenant->name} / {$docLabel}: no valid recipient email.");
+            Log::warning("[DocumentExpiry] {$tenant->name}: no valid recipient email.");
             return;
         }
 
         $companyProfile = app(CompanyProfileService::class)->data();
-        $generatedAt    = Carbon::now($tz)->format('d M Y, h:i A');
 
-        // ONE email per employee per document
-        foreach ($licenses->sortBy(fn ($l) => $l->user->name) as $l) {
-            $expiry = Carbon::parse($l->{$expiryCol});
-            $days   = $dateMap[$expiry->toDateString()] ?? null;
-            if ($days === null) {
-                continue;
-            }
-
-            $row = [
-                'name'      => $l->user->name,
-                'email'     => $l->user->email,
-                'role'      => $l->user->role,
-                'permit'    => $l->{$numberCol},
-                'expiry'    => $expiry->format('d M Y'),
-                'is_active' => (bool) $l->user->status,
-            ];
-
-            $when    = $days === 0 ? 'expires today' : "expires in {$days} " . ($days === 1 ? 'day' : 'days');
-            $subject = "{$docLabel} {$when} - {$row['name']}";
-
-            $html = view('emails.document-expiry', [
-                'companyProfile' => $companyProfile,
-                'groups'         => [['days' => $days, 'label' => self::WINDOWS[$days], 'rows' => [$row]]],
-                'total'          => 1,
-                'docLabel'       => $docLabel,
-                'numberLabel'    => $numberLabel,
-                'generatedAt'    => $generatedAt,
-                'reportDate'     => $today->format('d M Y'),
-            ])->render();
-
-            if ($this->option('dry-run')) {
-                $this->line("[{$tenant->name}] DRY RUN - {$subject} -> " . $emails->implode(', '));
-                continue;
-            }
-
-            $sent = 0;
-            foreach ($emails as $email) {
-                try {
-                    TenantMailSender::sendHtml($email, null, $subject, $html);
-                    $sent++;
-                } catch (\Throwable $e) {
-                    $this->warn("[{$tenant->name}] email to {$email} failed: " . $e->getMessage());
-                    Log::error("[DocumentExpiry] {$tenant->name} / {$docLabel}: email to {$email} failed: " . $e->getMessage());
-                }
-            }
-
-            $this->info("[{$tenant->name}] {$subject}: sent {$sent}/{$emails->count()}.");
+        // Embed the logo inside the email (a local/private logo URL would show as a broken image)
+        $logoFile = $companyProfile['logo_file'] ?? null;
+        $inline   = [];
+        if ($logoFile && is_file($logoFile)) {
+            $inline['eg-logo'] = $logoFile;
         }
+
+        $employeeCount = count(array_unique(array_column($rows, 'email')));
+        $subject       = 'Employee Document Expiry Reminder - ' . $today->format('d M Y');
+
+        $html = view('emails.document-expiry', [
+            'companyProfile' => $companyProfile,
+            'logoSrc'        => $inline ? 'cid:eg-logo' : ($companyProfile['logo_url'] ?? ''),
+            'rows'           => $rows,
+            'employeeCount'  => $employeeCount,
+            'generatedAt'    => Carbon::now($tz)->format('d M Y, h:i A'),
+            'reportDate'     => $today->format('d M Y'),
+        ])->render();
+
+        if ($this->option('dry-run')) {
+            $this->line("[{$tenant->name}] DRY RUN - " . count($rows) . " document(s), {$employeeCount} employee(s) -> " . $emails->implode(', '));
+            return;
+        }
+
+        $sent = 0;
+        foreach ($emails as $email) {
+            try {
+                TenantMailSender::sendHtml($email, null, $subject, $html, $inline);
+                $sent++;
+            } catch (\Throwable $e) {
+                $this->warn("[{$tenant->name}] email to {$email} failed: " . $e->getMessage());
+                Log::error("[DocumentExpiry] {$tenant->name}: email to {$email} failed: " . $e->getMessage());
+            }
+        }
+
+        $this->info("[{$tenant->name}] " . count($rows) . " document(s) expiring, emailed {$sent}/{$emails->count()} recipient(s).");
     }
 }

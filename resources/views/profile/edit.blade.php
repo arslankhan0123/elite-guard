@@ -462,10 +462,10 @@
                                     @csrf
                                     <div class="row g-4">
                                         <div class="col-12">
-                                            <label for="smtp_auth_type" class="form-label fw-semibold">Authentication</label>
+                                            <label for="smtp_auth_type" class="form-label fw-semibold">Send emails using</label>
                                             <select id="smtp_auth_type" name="smtp_auth_type" class="form-select @error('smtp_auth_type') is-invalid @enderror" required>
-                                                <option value="password" {{ old('smtp_auth_type', $smtpSettings['auth_type']) !== 'oauth' ? 'selected' : '' }}>Username &amp; password</option>
-                                                <option value="oauth" {{ old('smtp_auth_type', $smtpSettings['auth_type']) === 'oauth' ? 'selected' : '' }}>Microsoft 365 OAuth 2.0</option>
+                                                <option value="password" {{ old('smtp_auth_type', $smtpSettings['auth_type']) !== 'oauth' ? 'selected' : '' }}>Simple SMTP - Gmail, Hostinger, etc. (username &amp; password)</option>
+                                                <option value="oauth" {{ old('smtp_auth_type', $smtpSettings['auth_type']) === 'oauth' ? 'selected' : '' }}>Microsoft 365 (OAuth 2.0)</option>
                                             </select>
                                             @error('smtp_auth_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                         </div>
@@ -673,7 +673,15 @@
             $('.smtp-oauth-only').toggle(oauth);
             $('.smtp-password-only').toggle(!oauth);
         };
-        $('#smtp_auth_type').on('change', toggleSmtpAuth);
+        $('#smtp_auth_type').on('change', function() {
+            toggleSmtpAuth();
+            // Microsoft 365 only works with these values - fill them in for convenience
+            if ($(this).val() === 'oauth') {
+                $('#smtp_host').val('smtp.office365.com');
+                $('#smtp_port').val('587');
+                $('#smtp_encryption').val('tls');
+            }
+        });
         toggleSmtpAuth();
 
         // Logo file preview
