@@ -42,6 +42,7 @@ class NfcTagController extends Controller
             'uid'     => 'required_if:type,nfc,both|nullable|string|max:255|unique:nfc_tags,uid',
             'name'    => 'required|string|max:255',
             'status'  => 'required|boolean',
+            'tour_pattern' => 'nullable|string|in:' . implode(',', array_keys(NfcTag::TOUR_PATTERNS)),
         ]);
 
         $this->nfcTagsRepo->createNfcTag($request);
@@ -57,6 +58,7 @@ class NfcTagController extends Controller
             'uid'     => 'required_if:type,nfc,both|nullable|string|max:255|unique:nfc_tags,uid',
             'name'    => 'required|string|max:255',
             'status'  => 'required|boolean',
+            'tour_pattern' => 'nullable|string|in:' . implode(',', array_keys(NfcTag::TOUR_PATTERNS)),
         ]);
 
         $tag = $this->nfcTagsRepo->createNfcTag($request);
@@ -86,6 +88,7 @@ class NfcTagController extends Controller
             'uid'     => 'required_if:type,nfc,both|nullable|string|max:255|unique:nfc_tags,uid,' . $nfcTag->id,
             'name'    => 'required|string|max:255',
             'status'  => 'required|boolean',
+            'tour_pattern' => 'nullable|string|in:' . implode(',', array_keys(NfcTag::TOUR_PATTERNS)),
         ]);
 
         $this->nfcTagsRepo->updateNfcTag($request, $nfc_id);
@@ -103,6 +106,7 @@ class NfcTagController extends Controller
             'uid'     => 'required_if:type,nfc,both|nullable|string|max:255|unique:nfc_tags,uid,' . $nfcTag->id,
             'name'    => 'required|string|max:255',
             'status'  => 'required|boolean',
+            'tour_pattern' => 'nullable|string|in:' . implode(',', array_keys(NfcTag::TOUR_PATTERNS)),
         ]);
 
         $this->nfcTagsRepo->updateNfcTag($request, $nfc_id);
@@ -112,6 +116,23 @@ class NfcTagController extends Controller
             'success' => true,
             'message' => 'NFC Tag updated successfully.',
             'tag'     => $nfcTag,
+        ]);
+    }
+
+    /** Inline dropdown on the check points table: saves only the tour pattern. */
+    public function updateTourPattern(Request $request, $nfc_id)
+    {
+        $data = $request->validate([
+            'tour_pattern' => 'required|string|in:' . implode(',', array_keys(NfcTag::TOUR_PATTERNS)),
+        ]);
+
+        $nfcTag = NfcTag::findOrFail($nfc_id);
+        $nfcTag->update(['tour_pattern' => $data['tour_pattern']]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Site tour setting saved for "' . $nfcTag->name . '".',
+            'tag'     => ['id' => $nfcTag->id, 'tour_pattern' => $nfcTag->tour_pattern],
         ]);
     }
 

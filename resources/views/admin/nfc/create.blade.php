@@ -75,6 +75,17 @@
                             </select>
                             @error('status') <span class="text-danger">{{ $message }}</span> @enderror
                         </div>
+
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Appears in Site Tours</label>
+                            <select name="tour_pattern" class="form-select">
+                                @foreach(\App\Models\NfcTag::TOUR_PATTERNS as $value => $label)
+                                <option value="{{ $value }}" {{ old('tour_pattern', 'all') == $value ? 'selected' : '' }}>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <small class="text-muted">Decides in which site tours (rounds) of a shift this check point has to be scanned.</small>
+                            @error('tour_pattern') <span class="text-danger">{{ $message }}</span> @enderror
+                        </div>
                     </div>
 
                     <div class="row mt-4">

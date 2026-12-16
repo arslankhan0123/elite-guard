@@ -72,6 +72,25 @@ class SiteTourItemRepository
             ->get()
             ->groupBy('site_tour_item_id');
 
+        // Round number of every item inside its site tour (shift): 1..N ordered by date + start time.
+        // Used by each check point's "tour pattern" (all / first & last / even / odd / every 3rd).
+        $roundMap = [];
+        $tourIds  = $items->pluck('site_tour_id')->unique()->filter()->values();
+        if ($tourIds->isNotEmpty()) {
+            $allRounds = SiteTourItem::whereIn('site_tour_id', $tourIds)
+                ->orderBy('date')->orderBy('start_time')->orderBy('id')
+                ->get(['id', 'site_tour_id'])
+                ->groupBy('site_tour_id');
+
+            foreach ($allRounds as $rounds) {
+                $total = $rounds->count();
+                foreach ($rounds->values() as $i => $r) {
+                    $roundMap[$r->id] = ['round' => $i + 1, 'total' => $total];
+                }
+            }
+        }
+        $skipIds = []; // rounds where none of the site's check points apply -> nothing to scan
+
         foreach ($items as $item) {
             // Calculate new start and end times based on siteTour's open_time and grace_time
             $openTime = 0;
@@ -98,13 +117,24 @@ class SiteTourItemRepository
 
             if ($item->site && $item->site->relationLoaded('nfcTags')) {
                 $itemScans = isset($scans[$item->id]) ? $scans[$item->id]->keyBy('nfc_tag_id') : collect();
-                
-                $totalTags = $item->site->nfcTags->count();
-                $scannedTagsCount = $itemScans->count();
+
+                $round      = $roundMap[$item->id]['round'] ?? 1;
+                $roundTotal = $roundMap[$item->id]['total'] ?? 1;
+                $item->setAttribute('round_number', $round);
+                $item->setAttribute('round_total', $roundTotal);
+
+                // Only the check points whose tour pattern matches this round
+                $siteTags = $item->site->nfcTags->filter(fn ($tag) => $tag->appliesToRound($round, $roundTotal))->values();
+                if ($siteTags->isEmpty() && $item->site->nfcTags->isNotEmpty()) {
+                    $skipIds[$item->id] = true;
+                }
+
+                $totalTags = $siteTags->count();
+                $scannedTagsCount = $itemScans->only($siteTags->pluck('id')->all())->count();
 
                 // Clone the site and tags so they don't overwrite each other across different tour items
                 $siteClone = clone $item->site;
-                $nfcTagsClone = $siteClone->nfcTags->map(function ($tag) use ($itemScans) {
+                $nfcTagsClone = $siteTags->map(function ($tag) use ($itemScans) {
                     $clonedTag = clone $tag;
                     $clonedTag->setAttribute('is_scanned', $itemScans->has($clonedTag->id));
                     return $clonedTag;
@@ -118,6 +148,10 @@ class SiteTourItemRepository
             $item->setAttribute('scanned_tags_count', $scannedTagsCount);
         }
         
+        if ($skipIds) {
+            $items = $items->reject(fn ($item) => isset($skipIds[$item->id]))->values();
+        }
+
         // Extract shift info once (all items share the same SiteTour -> Shift)
         $shiftInfo = null;
         $firstShift = $items->first()?->siteTour?->shift ?? null;
