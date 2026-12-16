@@ -138,6 +138,7 @@
                                 <th>Tag Name</th>
                                 <th>Site</th>
                                 <th>Company</th>
+                                <!-- <th style="min-width:210px;">Site Tours</th> -->
                                 <th class="text-center">Status</th>
                                 <th class="text-center">Actions</th>
                             </tr>
@@ -157,6 +158,17 @@
                                 <td class="fw-bold">{{ $tag->name }}</td>
                                 <td>{{ $tag->site->name ?? 'N/A' }}</td>
                                 <td>{{ $tag->site->company->name ?? 'N/A' }}</td>
+                                <!-- <td>
+                                    @if($canReorder)
+                                    <select class="form-select form-select-sm tour-pattern-select" data-id="{{ $tag->id }}" data-prev="{{ $tag->tour_pattern ?: 'all' }}" style="border-radius:8px; min-width:190px;">
+                                        @foreach(\App\Models\NfcTag::TOUR_PATTERNS as $value => $label)
+                                        <option value="{{ $value }}" {{ ($tag->tour_pattern ?: 'all') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    @else
+                                    <span class="text-muted small">{{ \App\Models\NfcTag::TOUR_PATTERNS[$tag->tour_pattern ?: 'all'] ?? 'All site tours (default)' }}</span>
+                                    @endif
+                                </td> -->
                                 <td class="text-center">
                                     @if($tag->status)
                                     <span class="badge bg-soft-success text-success fw-bold px-3 rounded-pill">Active</span>
@@ -172,6 +184,7 @@
                                             data-name="{{ $tag->name }}"
                                             data-status="{{ $tag->status ? '1' : '0' }}"
                                             data-type="{{ $tag->type }}"
+                                            data-tour-pattern="{{ $tag->tour_pattern ?: 'all' }}"
                                             data-bs-toggle="modal" data-bs-target="#editNfcModal"
                                             title="Edit Check Point">
                                             <button class="editBtn">
@@ -268,6 +281,17 @@
                             </select>
                         </div>
 
+                        {{-- Site tour pattern --}}
+                        <div class="col-12">
+                            <label class="nfc-field-label">Appears in Site Tours</label>
+                            <select name="tour_pattern" id="modal_tour_pattern" class="form-select" style="border-radius:8px; padding:0.65rem 0.9rem;">
+                                @foreach(\App\Models\NfcTag::TOUR_PATTERNS as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <p class="nfc-field-hint mb-0">Decides in which site tours (rounds) of a shift this check point has to be scanned. The API gives the guard only the matching check points for each tour.</p>
+                        </div>
+
                         {{-- NFC UID --}}
                         <div class="col-12" id="modal_uid_container">
                             <label class="nfc-field-label">NFC UID <span class="text-danger">*</span></label>
@@ -357,6 +381,17 @@
                                 <option value="1">✅ Active</option>
                                 <option value="0">⛔ Inactive</option>
                             </select>
+                        </div>
+
+                        {{-- Site tour pattern --}}
+                        <div class="col-12">
+                            <label class="nfc-field-label">Appears in Site Tours</label>
+                            <select name="tour_pattern" id="edit_modal_tour_pattern" class="form-select" style="border-radius:8px; padding:0.65rem 0.9rem;">
+                                @foreach(\App\Models\NfcTag::TOUR_PATTERNS as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <p class="nfc-field-hint mb-0">Decides in which site tours (rounds) of a shift this check point has to be scanned. The API gives the guard only the matching check points for each tour.</p>
                         </div>
 
                         {{-- NFC UID --}}
@@ -544,6 +579,7 @@
             document.getElementById('edit_modal_uid').value = btn.dataset.uid || '';
             document.getElementById('edit_modal_status').value = btn.dataset.status;
             document.getElementById('edit_modal_tag_type').value = btn.dataset.type || '';
+            document.getElementById('edit_modal_tour_pattern').value = btn.dataset.tourPattern || 'all';
             document.getElementById('edit-modal-errors').classList.add('d-none');
             document.getElementById('edit-modal-errors').innerHTML = '';
             toggleEditUidField();
@@ -648,6 +684,65 @@
     });
 
     /* ── Update existing <tr> contents ── */
+    const TOUR_PATTERNS = @json(\App\Models\NfcTag::TOUR_PATTERNS);
+
+    /* Dropdown for the "Site Tours" column (read-only text without the update permission) */
+    function tourCell(tag) {
+        const current = tag.tour_pattern || 'all';
+        if (!CAN_REORDER) {
+            return '<td><span class="text-muted small">' + (TOUR_PATTERNS[current] || TOUR_PATTERNS.all) + '</span></td>';
+        }
+        let opts = '';
+        Object.keys(TOUR_PATTERNS).forEach(function(key) {
+            opts += '<option value="' + key + '"' + (key === current ? ' selected' : '') + '>' + TOUR_PATTERNS[key] + '</option>';
+        });
+        return '<td><select class="form-select form-select-sm tour-pattern-select" data-id="' + tag.id + '" data-prev="' + current + '" style="border-radius:8px; min-width:190px;">' + opts + '</select></td>';
+    }
+
+    /* Save the tour pattern as soon as the dropdown changes (AJAX, no page refresh) */
+    document.addEventListener('change', function(e) {
+        const sel = e.target.closest('.tour-pattern-select');
+        if (!sel) return;
+
+        const id = sel.dataset.id;
+        const prev = sel.dataset.prev || 'all';
+        const value = sel.value;
+        const url = '{{ route("nfc.updateTourPattern", ":id") }}'.replace(':id', id);
+        const body = new FormData();
+        body.append('tour_pattern', value);
+
+        sel.disabled = true;
+        fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('[name="_token"]').value,
+                    'Accept': 'application/json',
+                },
+                body: body,
+            })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw data;
+                return data;
+            })
+            .then(data => {
+                sel.dataset.prev = value;
+                /* keep the Edit modal's data in sync */
+                const row = document.getElementById('nfc-row-' + id);
+                const editBtn = row ? row.querySelector('.edit-nfc-btn') : null;
+                if (editBtn) editBtn.dataset.tourPattern = value;
+                toastr.success(data.message || 'Saved.', 'Site Tours');
+            })
+            .catch(err => {
+                sel.value = prev; /* put the old value back */
+                const msg = (err && err.errors) ? Object.values(err.errors)[0][0] : ((err && err.message) || 'Could not save. Please try again.');
+                toastr.error(msg, 'Error');
+            })
+            .finally(() => {
+                sel.disabled = false;
+            });
+    });
+
     function updateNfcRow(tag) {
         const row = document.getElementById('nfc-row-' + tag.id);
         if (!row) return;
@@ -674,6 +769,7 @@
             <td class="fw-bold">${tag.name}</td>
             <td>${siteName}</td>
             <td>${companyName}</td>
+            ${tourCell(tag)}
             <td class="text-center">${statusBadge}</td>
             <td class="text-center">
                 <div class="d-flex justify-content-center gap-2">
@@ -683,6 +779,7 @@
                         data-name="${tag.name}"
                         data-status="${tag.status ? '1' : '0'}"
                         data-type="${tag.type || ''}"
+                        data-tour-pattern="${tag.tour_pattern || 'all'}"
                         data-bs-toggle="modal" data-bs-target="#editNfcModal"
                         title="Edit Check Point">
                         <button class="editBtn">
@@ -713,6 +810,7 @@
         generateModalUid();
         document.getElementById('modal_name').value = '';
         document.getElementById('modal_status').value = '1';
+        document.getElementById('modal_tour_pattern').value = 'all';
         document.getElementById('modal-errors').classList.add('d-none');
         document.getElementById('modal-errors').innerHTML = '';
     });
@@ -808,6 +906,7 @@
             <td class="fw-bold">${tag.name}</td>
             <td>${siteName}</td>
             <td>${companyName}</td>
+            ${tourCell(tag)}
             <td class="text-center">${statusBadge}</td>
             <td class="text-center">
                 <div class="d-flex justify-content-center gap-2">
@@ -817,6 +916,7 @@
                         data-name="${tag.name}"
                         data-status="${tag.status ? '1' : '0'}"
                         data-type="${tag.type || ''}"
+                        data-tour-pattern="${tag.tour_pattern || 'all'}"
                         data-bs-toggle="modal" data-bs-target="#editNfcModal"
                         title="Edit Check Point">
                         <button class="editBtn">

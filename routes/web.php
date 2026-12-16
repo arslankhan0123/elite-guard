@@ -115,11 +115,15 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             return $at && $at->gte($ws) && $at->lt($we);
         };
         // One tour row. $requiredIds = tags selected on the site tour (null => all site tags).
-        $buildTour = function ($row, $requiredIds = null) use ($tz) {
+        $buildTour = function ($row, $requiredIds = null, $round = null, $roundTotal = null) use ($tz) {
             $siteTags = $row->site?->nfcTags ?? collect();
             $required = (is_array($requiredIds) && count($requiredIds) > 0)
                 ? $siteTags->filter(fn ($t) => in_array($t->id, $requiredIds))
                 : $siteTags;
+            // Each check point's tour pattern (all / first & last / even / odd / every 3rd) decides if it belongs to this round
+            if ($round) {
+                $required = $required->filter(fn ($t) => $t->appliesToRound($round, $roundTotal));
+            }
             $requiredList = $required->pluck('id')->all();
             $totalTags    = count($requiredList);
             $scannedTags  = $row->scans
@@ -233,7 +237,17 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
                 $items = $items->sortBy(fn ($it) => optional($rowStartAt($it))->timestamp ?? 0)->values();
 
                 // Tags required = tags chosen on the site tour (same as System Reports).
-                $tours = $items->map(fn ($it) => $buildTour($it, $it->siteTour?->tags))->values();
+                // Round number (1..N) of every site tour of this shift - rounds where none of the site's
+                // check points apply (see each check point's tour pattern) have nothing to scan and are left out.
+                $nRounds = $items->count();
+                $tours = $items->values()
+                    ->map(fn ($it, $i) => [$it, $i + 1])
+                    ->filter(function ($p) use ($nRounds) {
+                        $siteTags = $p[0]->site?->nfcTags ?? collect();
+                        return $siteTags->isEmpty() || $siteTags->contains(fn ($t) => $t->appliesToRound($p[1], $nRounds));
+                    })
+                    ->map(fn ($p) => $buildTour($p[0], $p[0]->siteTour?->tags, $p[1], $nRounds))
+                    ->values();
                 [$scannedItems, $totalItems, $percent, $status] = $summarize($tours);
 
                 $timeRange = 'N/A';
@@ -1040,6 +1054,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/edit/{nfc_id}', [NfcTagController::class, 'edit'])->name('nfc.edit');
         Route::post('/update/{nfc_id}', [NfcTagController::class, 'update'])->name('nfc.update');
         Route::post('/update-ajax/{nfc_id}', [NfcTagController::class, 'updateAjax'])->name('nfc.updateAjax');
+        Route::post('/update-tour-pattern/{nfc_id}', [NfcTagController::class, 'updateTourPattern'])->name('nfc.updateTourPattern');
         Route::post('/update-order', [NfcTagController::class, 'updateOrder'])->name('nfc.update-order');
         Route::get('/delete/{nfc_id}', [NfcTagController::class, 'delete'])->name('nfc.delete');
         Route::delete('/delete-ajax/{nfc_id}', [NfcTagController::class, 'deleteAjax'])->name('nfc.deleteAjax');
