@@ -138,7 +138,7 @@
                                 <th>Tag Name</th>
                                 <th>Site</th>
                                 <th>Company</th>
-                                <!-- <th style="min-width:210px;">Site Tours</th> -->
+                                <th style="min-width:210px;">Site Tours</th>
                                 <th class="text-center">Status</th>
                                 <th class="text-center">Actions</th>
                             </tr>
@@ -158,7 +158,7 @@
                                 <td class="fw-bold">{{ $tag->name }}</td>
                                 <td>{{ $tag->site->name ?? 'N/A' }}</td>
                                 <td>{{ $tag->site->company->name ?? 'N/A' }}</td>
-                                <!-- <td>
+                                <td>
                                     @if($canReorder)
                                     <select class="form-select form-select-sm tour-pattern-select" data-id="{{ $tag->id }}" data-prev="{{ $tag->tour_pattern ?: 'all' }}" style="border-radius:8px; min-width:190px;">
                                         @foreach(\App\Models\NfcTag::TOUR_PATTERNS as $value => $label)
@@ -168,7 +168,7 @@
                                     @else
                                     <span class="text-muted small">{{ \App\Models\NfcTag::TOUR_PATTERNS[$tag->tour_pattern ?: 'all'] ?? 'All site tours (default)' }}</span>
                                     @endif
-                                </td> -->
+                                </td>
                                 <td class="text-center">
                                     @if($tag->status)
                                     <span class="badge bg-soft-success text-success fw-bold px-3 rounded-pill">Active</span>
