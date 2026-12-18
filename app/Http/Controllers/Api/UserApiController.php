@@ -9,6 +9,7 @@ use App\Traits\ApiResponser;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 
@@ -104,7 +105,8 @@ class UserApiController extends Controller
      *                 @OA\Property(property="candidate[phone]", type="string", example="+923001234567"),
      *                 @OA\Property(property="candidate[email]", type="string", example="personal@email.com"),
      *                 @OA\Property(property="candidate[address]", type="string", example="123 Street"),
-     *                 @OA\Property(property="candidate[city]", type="string", example="Lahore"),
+     *                 @OA\Property(property="candidate[city]", type="string", example="Lahore", description="Optional city name. Ignored when candidate[city_id] is sent (name is taken from the cities table)"),
+     *                 @OA\Property(property="candidate[city_id]", type="integer", example=1, description="Required with candidate. Must exist in cities (see GET /api/cities)"),
      *                 @OA\Property(property="candidate[province]", type="string", example="Punjab"),
      *                 @OA\Property(property="candidate[postal_code]", type="string", example="54000"),
      *                 @OA\Property(property="candidate[emergency_contact_name]", type="string", example="John Doe"),
@@ -172,6 +174,15 @@ class UserApiController extends Controller
             'name' => 'sometimes|nullable|string|max:255',
             'first_name' => 'sometimes|nullable|string|max:255',
             'email' => 'sometimes|nullable|email|unique:users,email,' . Auth::id(),
+            // city comes from the City module: required whenever candidate details are sent
+            'candidate.city_id' => [
+                'required_with:candidate',
+                'integer',
+                Rule::exists('cities', 'id')->whereNull('deleted_at'),
+            ],
+        ], [
+            'candidate.city_id.required_with' => 'The city is required.',
+            'candidate.city_id.exists'        => 'The selected city does not exist.',
         ]);
 
         if ($validator->fails()) {

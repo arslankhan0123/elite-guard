@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\City;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -91,6 +92,7 @@ class UserRepository
             // 2. Candidate Information (nested as 'candidate')
             if ($request->has('candidate')) {
                 $candidateData = $request->input('candidate');
+                $city = ! empty($candidateData['city_id']) ? City::find((int) $candidateData['city_id']) : null;
                 $user->candidate()->updateOrCreate(['user_id' => $user->id], [
                     'first_name' => $candidateData['first_name'] ?? ($user->candidate->first_name ?? null),
                     'last_name' => $candidateData['last_name'] ?? ($user->candidate->last_name ?? null),
@@ -99,7 +101,8 @@ class UserRepository
                     'phone' => $candidateData['phone'] ?? ($user->candidate->phone ?? null),
                     'email' => $candidateData['email'] ?? ($user->candidate->email ?? null),
                     'address' => $candidateData['address'] ?? ($user->candidate->address ?? null),
-                    'city' => $candidateData['city'] ?? ($user->candidate->city ?? null),
+                    'city_id' => $city?->id ?? ($user->candidate->city_id ?? null),
+                    'city' => $city?->name ?? ($candidateData['city'] ?? ($user->candidate->city ?? null)),
                     'province' => $candidateData['province'] ?? ($user->candidate->province ?? null),
                     'postal_code' => $candidateData['postal_code'] ?? ($user->candidate->postal_code ?? null),
                     'emergency_contact_name' => $candidateData['emergency_contact_name'] ?? ($user->candidate->emergency_contact_name ?? null),
