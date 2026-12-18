@@ -15,6 +15,20 @@
         <div class="card">
             <div class="card-header justify-content-between d-flex align-items-center">
                 <h4 class="card-title shine">Trash Table <span class="badge bg-danger ms-2">{{ $total }}</span></h4>
+                <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                @if($authUser->hasAdminPermission('trash','delete') && $total > 0)
+                @php $deleteCount = $selected ? ($counts[$selected] ?? 0) : $total; @endphp
+                @if($deleteCount > 0)
+                <form method="POST" action="{{ route('trash.deleteAll', $selected ? ['module' => $selected] : []) }}" class="d-inline"
+                      onsubmit="return confirm('Permanently delete {{ $selected ? 'all ' . $deleteCount . ' ' . addslashes($modules[$selected]['label']) . ' record(s)' : 'EVERYTHING in the Trash (' . $deleteCount . ' records)' }} together with all their images and files?\n\nThis cannot be undone.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-danger d-inline-flex align-items-center gap-1">
+                        <i class="mdi mdi-delete-forever"></i> Delete All ({{ $deleteCount }})
+                    </button>
+                </form>
+                @endif
+                @endif
                 <form method="GET" action="{{ route('trash.index') }}" class="d-flex align-items-center">
                     <select name="module" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width:230px;">
                         <option value="">All Modules ({{ $total }})</option>
@@ -23,6 +37,7 @@
                         @endforeach
                     </select>
                 </form>
+                </div>
             </div>
             <div class="card-body">
                 <div class="table-responsive">

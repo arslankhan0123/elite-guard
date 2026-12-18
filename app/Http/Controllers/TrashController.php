@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -105,39 +106,9 @@ class TrashController extends Controller
     {
         $cfg = $this->moduleConfig($module);
         $record = $cfg['model']::onlyTrashed()->findOrFail($id);
-        $files = [];
 
         try {
-            DB::transaction(function () use ($record, $cfg, &$files) {
-                foreach ($cfg['files'] ?? [] as $field) {
-                    $files = array_merge($files, $this->flatten($record->getAttribute($field)));
-                }
-
-                foreach ($cfg['child_relations'] ?? [] as $relation) {
-                    if (! method_exists($record, $relation)) {
-                        continue;
-                    }
-                    foreach ($record->{$relation}()->get() as $child) {
-                        foreach ($cfg['child_files'] ?? [] as $field) {
-                            $files = array_merge($files, $this->flatten($child->getAttribute($field)));
-                        }
-                        $child->delete();
-                    }
-                }
-
-                foreach ($cfg['children'] ?? [] as $child) {
-                    $record->{$child}()->withTrashed()->get()->each->forceDelete();
-                }
-
-                if ($relation = $cfg['user_relation'] ?? null) {
-                    $user = $record->{$relation}()->withTrashed()->first();
-                    $this->DeleteEmployeeDocuments($user); // uploaded documents of the employee
-                    $record->forceDelete();
-                    $user?->forceDelete();
-                } else {
-                    $record->forceDelete();
-                }
-            });
+            $files = $this->purge($cfg, $record);
         } catch (Throwable $e) {
             return back()->with('error', 'Could not delete this record permanently (it may still be used by other data): ' . $e->getMessage());
         }
@@ -147,6 +118,103 @@ class TrashController extends Controller
         }
 
         return back()->with('success', $cfg['label'] . ' deleted permanently.');
+    }
+
+    /**
+     * Delete EVERYTHING in the Trash for good (or only the chosen module, ?module=...)
+     * together with all uploaded files / images of those records.
+     */
+    public function deleteAll(Request $request)
+    {
+        $modules  = $this->visibleModules();
+        $selected = $request->get('module');
+        $selected = isset($modules[$selected]) ? $selected : null;
+
+        @set_time_limit(0);
+        ignore_user_abort(true);
+
+        $deleted = 0;
+        $failed  = 0;
+        $files   = [];
+        $errors  = [];
+
+        foreach ($modules as $key => $cfg) {
+            if ($selected && $selected !== $key) {
+                continue;
+            }
+
+            $ids = $cfg['model']::onlyTrashed()->pluck((new $cfg['model'])->getKeyName());
+
+            foreach ($ids as $id) {
+                // may already be gone (removed together with its parent)
+                $record = $cfg['model']::onlyTrashed()->find($id);
+                if (! $record) {
+                    continue;
+                }
+
+                try {
+                    $files = array_merge($files, $this->purge($cfg, $record));
+                    $deleted++;
+                } catch (Throwable $e) {
+                    $failed++;
+                    $errors[$cfg['label']] = $e->getMessage();
+                    Log::warning("[Trash] delete all: {$cfg['label']} #{$id} failed: " . $e->getMessage());
+                }
+            }
+        }
+
+        foreach (array_unique($files) as $file) {
+            $this->removeFile($file);
+        }
+
+        $message = "{$deleted} record(s) deleted permanently" . ($files ? ' with their images / files' : '') . '.';
+
+        if ($failed > 0) {
+            return back()
+                ->with('success', $message)
+                ->with('error', "{$failed} record(s) could not be deleted (still used by other data): " . implode(', ', array_keys($errors)) . '.');
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /** Permanently delete one trashed record (and its child rows); returns the file paths to remove afterwards. */
+    private function purge(array $cfg, $record): array
+    {
+        $files = [];
+
+        DB::transaction(function () use ($record, $cfg, &$files) {
+            foreach ($cfg['files'] ?? [] as $field) {
+                $files = array_merge($files, $this->flatten($record->getAttribute($field)));
+            }
+
+            foreach ($cfg['child_relations'] ?? [] as $relation) {
+                if (! method_exists($record, $relation)) {
+                    continue;
+                }
+                foreach ($record->{$relation}()->get() as $child) {
+                    foreach ($cfg['child_files'] ?? [] as $field) {
+                        $files = array_merge($files, $this->flatten($child->getAttribute($field)));
+                    }
+                    $child->delete();
+                }
+            }
+
+            foreach ($cfg['children'] ?? [] as $child) {
+                $record->{$child}()->withTrashed()->get()->each->forceDelete();
+            }
+
+            if ($relation = $cfg['user_relation'] ?? null) {
+                $user = $record->{$relation}()->withTrashed()->first();
+                $this->DeleteEmployeeDocuments($user); // uploaded documents of the employee
+                $record->forceDelete();
+                $user?->forceDelete();
+            } else {
+                $record->forceDelete();
+            }
+        });
+
+        return $files;
     }
 
     // ───────────────────────────── helpers ─────────────────────────────

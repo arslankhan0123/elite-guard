@@ -1098,6 +1098,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::post('/export/excel', [\App\Http\Controllers\AttendanceController::class, 'exportExcel'])->name('attendance.export.excel');
         Route::post('/update-adjustment', [\App\Http\Controllers\AttendanceController::class, 'updateAdjustment'])->name('attendance.updateAdjustment');
         Route::get('/delete/{attendance_id}', [\App\Http\Controllers\AttendanceController::class, 'delete'])->name('attendance.delete');
+        Route::post('/bulk-delete', [\App\Http\Controllers\AttendanceController::class, 'bulkDelete'])->name('attendance.bulkDelete');
     });
 
     Route::group(['prefix' => '/profile'], function () {
@@ -1315,6 +1316,7 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::get('/', [\App\Http\Controllers\TrashController::class, 'index'])->name('trash.index');
         Route::post('/restore/{module}/{id}', [\App\Http\Controllers\TrashController::class, 'restore'])->name('trash.restore');
         Route::delete('/delete/{module}/{id}', [\App\Http\Controllers\TrashController::class, 'destroy'])->name('trash.destroy');
+        Route::delete('/delete-all', [\App\Http\Controllers\TrashController::class, 'deleteAll'])->name('trash.deleteAll');
     });
 });
 

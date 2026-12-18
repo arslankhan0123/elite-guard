@@ -153,7 +153,12 @@ class Shift extends Model
         if ($this->id) {
             foreach ($this->associatedRunSheets('all') as $rs) {
                 foreach ($rs->scans as $scan) {
+                    self::deleteStorageFile($scan->image);
                     $scan->delete();
+                }
+                foreach ($rs->images as $imageRecord) {
+                    self::deleteStorageFile($imageRecord->image_path);
+                    $imageRecord->delete();
                 }
                 $rs->forceDelete();
             }
@@ -183,7 +188,11 @@ class Shift extends Model
         }
 
         // 6. Delete ShiftAttendance records for this shift
-        $this->attendances()->withTrashed()->forceDelete();
+        foreach ($this->attendances()->withTrashed()->get() as $attendance) {
+            self::deleteStorageFile($attendance->clock_in_image);
+            self::deleteStorageFile($attendance->clock_out_image);
+            $attendance->forceDelete();
+        }
     }
 
     /**
@@ -191,16 +200,29 @@ class Shift extends Model
      */
     public static function deleteStorageFile(?string $urlOrPath): void
     {
-        if (empty($urlOrPath)) {
+        if (empty($urlOrPath) || str_starts_with($urlOrPath, 'data:')) {
             return;
         }
 
-        $parsedPath = parse_url($urlOrPath, PHP_URL_PATH);
-        if ($parsedPath) {
-            $relativePath = ltrim(str_replace('/storage/', '', $parsedPath), '/');
-            if ($relativePath && \Illuminate\Support\Facades\Storage::disk('public')->exists($relativePath)) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($relativePath);
-            }
+        $parsedPath = rawurldecode(parse_url($urlOrPath, PHP_URL_PATH) ?: $urlOrPath);
+        $path       = ltrim(str_replace('\\', '/', $parsedPath), '/');
+
+        if ($path === '' || str_contains($path, '..')) {
+            return;
+        }
+
+        $relativePath = str_starts_with($path, 'storage/') ? substr($path, 8) : $path;
+
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($relativePath)) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($relativePath);
+            return;
+        }
+
+        // file stored directly inside public/ (only inside the public folder)
+        $full = realpath(public_path($path));
+        $root = realpath(public_path());
+        if ($full && $root && str_starts_with($full, $root . DIRECTORY_SEPARATOR) && is_file($full)) {
+            @unlink($full);
         }
     }
 

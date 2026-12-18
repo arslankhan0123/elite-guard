@@ -9,6 +9,7 @@
 @endsection
 
 @section('content')
+@php $canDeleteAttendance = auth()->user()->hasAdminPermission('attendance','delete'); @endphp
 <div class="row">
     <div class="col-lg-12">
         <div class="card">
@@ -99,8 +100,18 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4 class="card-title shine">Attendance Table</h4>
+                <div class="d-flex align-items-center gap-3 flex-wrap justify-content-end">
+                @if($canDeleteAttendance)
+                <form id="bulkDeleteForm" action="{{ route('attendance.bulkDelete') }}" method="POST" class="d-inline">
+                    @csrf
+                    <button type="submit" id="bulkDeleteBtn" class="btn btn-danger btn-sm" disabled>
+                        <i class="mdi mdi-trash-can-outline me-1"></i> Delete Selected
+                    </button>
+                </form>
+                @endif
                 <div class="total-hours-badge">
                     <h5 class="mb-0">Total Hours: <span class="badge bg-primary" style="font-size: 1.1rem;">{{ $totalHours }}h {{ $totalMins }}m</span></h5>
+                </div>
                 </div>
             </div>
             <div class="card-body">
@@ -108,6 +119,7 @@
                     <table id="custom-table" class="table table-striped table-bordered">
                         <thead>
                             <tr>
+                                @if($canDeleteAttendance)<th width="30"><input type="checkbox" id="selectAll"></th>@endif
                                 <th>Employee</th>
                                 <th>Site (Company)</th>
                                 <th>Shift Name</th>
@@ -122,6 +134,7 @@
                         <tbody>
                             @forelse($attendances as $attendance)
                             <tr>
+                                @if($canDeleteAttendance)<td><input type="checkbox" class="row-check" value="{{ $attendance->id }}"></td>@endif
                                 <td>
                                     <strong>{{ $attendance->user->name }}</strong><br>
                                     <small class="text-muted">{{ $attendance->user->email }}</small>
@@ -207,7 +220,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="9" class="text-center">No attendance records found.</td>
+                                <td colspan="{{ $canDeleteAttendance ? 10 : 9 }}" class="text-center">No attendance records found.</td>
                             </tr>
                             @endforelse
                         </tbody>
@@ -278,6 +291,56 @@
             $('#attendanceImagePreview').attr('src', $(this).data('img'));
             var modalEl = document.getElementById('attendanceImageModal');
             (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+        });
+
+        // ───── bulk select / delete ─────
+        const $table = $('#custom-table');
+        const rowBoxes = function () {
+            // include rows on other DataTables pages (detached from the DOM)
+            if ($.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                return $($table.DataTable().rows({ search: 'applied' }).nodes()).find('input.row-check');
+            }
+            return $table.find('tbody input.row-check');
+        };
+        const allRowBoxes = function () {
+            if ($.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                return $($table.DataTable().rows().nodes()).find('input.row-check');
+            }
+            return $table.find('tbody input.row-check');
+        };
+        const syncBulk = function () {
+            const $all = rowBoxes();
+            const checked = $all.filter(':checked').length;
+            const master = document.getElementById('selectAll');
+            if (master) {
+                master.checked = $all.length > 0 && checked === $all.length;
+                master.indeterminate = checked > 0 && checked < $all.length;
+            }
+            const total = allRowBoxes().filter(':checked').length;
+            $('#bulkDeleteBtn').prop('disabled', total === 0)
+                .html('<i class="mdi mdi-trash-can-outline me-1"></i> Delete Selected' + (total ? ' (' + total + ')' : ''));
+        };
+
+        $(document).on('change', '#selectAll', function () {
+            rowBoxes().prop('checked', this.checked);
+            this.indeterminate = false;
+            syncBulk();
+        });
+        $(document).on('change', 'input.row-check', syncBulk);
+        $table.on('draw.dt', syncBulk);
+
+        $('#bulkDeleteForm').on('submit', function (e) {
+            const $checked = allRowBoxes().filter(':checked');
+            if (!$checked.length) { e.preventDefault(); return; }
+            if (!confirm('Delete ' + $checked.length + ' selected attendance record(s)? Their clock in / clock out photos will be removed too.')) {
+                e.preventDefault();
+                return;
+            }
+            const form = this;
+            $(form).find('input[name="ids[]"]').remove();
+            $checked.each(function () {
+                $('<input type="hidden" name="ids[]">').val(this.value).appendTo(form);
+            });
         });
 
         // Edit adjustment button handler

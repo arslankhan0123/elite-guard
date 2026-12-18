@@ -66,7 +66,7 @@ return [
 
     'modules' => [
         'companies'   => ['label' => 'Company', 'model' => Company::class, 'permission' => 'companies', 'title' => ['name'], 'files' => ['logo']],
-        'sites'       => ['label' => 'Site', 'model' => Site::class, 'permission' => 'sites', 'title' => ['name', 'city']],
+        'sites'       => ['label' => 'Site', 'model' => Site::class, 'permission' => 'sites', 'title' => ['name', 'city'], 'child_relations' => ['scans', 'siteItemScans'], 'child_files' => ['image']],
         'site-tours'  => ['label' => 'Site Tour', 'model' => SiteTour::class, 'permission' => 'site-tours', 'title' => ['name', 'site.name'], 'hide_with_parent' => ['shift']],
         'nfc'         => ['label' => 'NFC Tag', 'model' => NfcTag::class, 'permission' => 'nfc', 'title' => ['name', 'uid']],
         'schedules'   => ['label' => 'Schedule', 'model' => Schedule::class, 'permission' => 'schedules', 'title' => ['user.name', 'week_start_date'], 'children' => ['shifts']],
@@ -89,7 +89,7 @@ return [
         'cities'      => ['label' => 'Inventory: City', 'model' => City::class, 'permission' => 'cities', 'title' => ['name', 'province']],
         'uniforms'    => ['label' => 'Inventory: Uniform', 'model' => Uniform::class, 'permission' => 'uniforms', 'title' => ['name']],
         'uniform-assignments' => ['label' => 'Inventory: Assignment', 'model' => UniformAssignment::class, 'permission' => 'uniform-assignments', 'title' => ['assign_type', 'user.name', 'site.name', 'assignment_date']],
-        'weekly-run-sheets' => ['label' => 'Weekly Run Sheet', 'model' => WeeklyRunSheet::class, 'permission' => 'sites', 'title' => ['name', 'week_start_date']],
+        'weekly-run-sheets' => ['label' => 'Weekly Run Sheet', 'model' => WeeklyRunSheet::class, 'permission' => 'sites', 'title' => ['name', 'week_start_date'], 'child_relations' => ['scans'], 'child_files' => ['image']],
 
         // Daily Tours / System Reports scan data
         'tour-site'        => ['label' => 'Daily Tour: Site Tour', 'model' => SiteTourItem::class, 'permission' => 'system-reports', 'title' => ['siteTour.name', 'user.name', 'site.name', 'date'], 'child_relations' => ['scans', 'images'], 'child_files' => ['image', 'image_path'], 'hide_with_parent' => ['siteTour']],

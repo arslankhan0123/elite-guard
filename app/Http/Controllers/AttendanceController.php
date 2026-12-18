@@ -68,9 +68,38 @@ class AttendanceController extends Controller
     {
         $attendance = ShiftAttendance::findOrFail($attendance_id);
 
-        // soft delete: clock-in / clock-out images are kept until the record is deleted permanently from Trash
+        // Delete clock-in / clock-out images from storage (if any) before removing the record
+        \App\Models\Shift::deleteStorageFile($attendance->clock_in_image);
+        \App\Models\Shift::deleteStorageFile($attendance->clock_out_image);
+
         $attendance->delete();
 
         return back()->with('success', 'Attendance record deleted successfully.');
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $ids = array_filter((array) $request->input('ids', []));
+
+        if (empty($ids)) {
+            return back()->with('error', 'No attendance records selected.');
+        }
+
+        $deleted = 0;
+
+        foreach (ShiftAttendance::whereIn('id', $ids)->get() as $attendance) {
+            try {
+                // same behaviour as single delete
+                \App\Models\Shift::deleteStorageFile($attendance->clock_in_image);
+                \App\Models\Shift::deleteStorageFile($attendance->clock_out_image);
+
+                $attendance->delete();
+                $deleted++;
+            } catch (\Throwable $e) {
+                // keep going with the remaining records
+            }
+        }
+
+        return back()->with('success', "{$deleted} attendance record(s) deleted successfully.");
     }
 }
