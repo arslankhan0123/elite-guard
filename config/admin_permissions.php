@@ -12,6 +12,20 @@ return [
         'trash'             => ['list', 'update', 'delete'],
         // Test Panic button (header): Listing = can see the button and send the test alert
         'panic-test'        => ['list'],
+        // Employees list: action buttons (Listing = see the button / open the popup)
+        'employee-assign-sites'    => ['list', 'update'],                    // Update = "Update Assignments"
+        'employee-shifts'          => ['list', 'create', 'update', 'delete'], // Create = Add Shift, Update = Save Schedule, Delete = remove shift (x)
+        'employee-shifts-previous' => ['list'],
+        'employee-shifts-next'     => ['list'],
+        'employee-offer-letter'    => ['list', 'update'],                    // Update = Save Offer Details
+        'employee-pay-slip'        => ['list', 'update'],                    // Update = Upload Pay Slip
+    ],
+    // Heading row shown in the permission matrix just above the given module
+    'subheadings' => [
+        'employee-assign-sites' => 'Employees > Action Buttons: Direct Assign Sites (map-pin button)',
+        'employee-shifts'       => 'Employees > Action Buttons: Assign Shifts / Schedules (map button & popup)',
+        'employee-offer-letter' => 'Employees > Action Buttons: Offer Letter (mail button)',
+        'employee-pay-slip'     => 'Employees > Action Buttons: Pay Slip (file button)',
     ],
     'modules' => [
         'dashboard' => 'Dashboard',
@@ -33,7 +47,13 @@ return [
         'shifts-reports' => 'Shifts Reports',
         'system-reports' => 'System Reports',
         'profile' => 'Profile',
-        'employees' => 'Employees',
+        'employees' => 'Employees (Listing / View / Add / Edit / Delete)',
+        'employee-assign-sites'    => 'Direct Assign Sites: Listing = button & popup, Update = Update Assignments',
+        'employee-shifts'          => 'Assign Shifts: Listing = button & popup, Create = Add Shift, Update = Save Schedule, Delete = remove shift (x)',
+        'employee-shifts-previous' => 'Assign Shifts: Previous Week button (past weeks)',
+        'employee-shifts-next'     => 'Assign Shifts: Next Week button (future weeks)',
+        'employee-offer-letter'    => 'Offer Letter: Listing = button & popup, Update = Save Offer Details',
+        'employee-pay-slip'        => 'Pay Slip: Listing = button & popup, Update = Upload Pay Slip',
         'policies' => 'Policies',
         'orientations' => 'Orientations',
         'pay-slips' => 'Pay Slips',
