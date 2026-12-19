@@ -25,8 +25,17 @@
                 </thead>
                 <tbody>
                     @foreach(config('admin_permissions.modules') as $module => $moduleLabel)
+                        @if($subheading = config("admin_permissions.subheadings.$module"))
+                            <tr class="table-secondary">
+                                <td colspan="{{ count(config('admin_permissions.actions')) + 1 }}" class="fw-bold text-primary small text-uppercase" style="padding-left: 1.75rem;">{{ $subheading }}</td>
+                            </tr>
+                        @endif
                         <tr>
-                            <td class="fw-semibold">{{ $moduleLabel }}</td>
+                            @if(str_starts_with($module, 'employee-'))
+                                <td class="fw-semibold" style="padding-left: 2.5rem;">&bull;&nbsp; {{ $moduleLabel }}</td>
+                            @else
+                                <td class="fw-semibold">{{ $moduleLabel }}</td>
+                            @endif
                             @foreach(config('admin_permissions.actions') as $action => $actionLabel)
                                 @php $onlyActions = config("admin_permissions.module_actions.$module"); @endphp
                                 @if($onlyActions && ! in_array($action, $onlyActions, true))

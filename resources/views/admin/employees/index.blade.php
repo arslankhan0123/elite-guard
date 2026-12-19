@@ -9,6 +9,21 @@
 @endsection
 
 @section('content')
+@php
+    $authUser = auth()->user();
+    $canAssignSites   = $authUser->hasAdminPermission('employee-assign-sites', 'list');
+    $canAssignSitesSave = $authUser->hasAdminPermission('employee-assign-sites', 'update');
+    $canShifts        = $authUser->hasAdminPermission('employee-shifts', 'list');
+    $canShiftSave     = $authUser->hasAdminPermission('employee-shifts', 'update');
+    $canShiftAdd      = $authUser->hasAdminPermission('employee-shifts', 'create');
+    $canShiftRemove   = $authUser->hasAdminPermission('employee-shifts', 'delete');
+    $canShiftPrev     = $authUser->hasAdminPermission('employee-shifts-previous', 'list');
+    $canShiftNext     = $authUser->hasAdminPermission('employee-shifts-next', 'list');
+    $canOffer         = $authUser->hasAdminPermission('employee-offer-letter', 'list');
+    $canOfferSave     = $authUser->hasAdminPermission('employee-offer-letter', 'update');
+    $canPaySlip       = $authUser->hasAdminPermission('employee-pay-slip', 'list');
+    $canPaySlipSave   = $authUser->hasAdminPermission('employee-pay-slip', 'update');
+@endphp
     <div class="row">
         <div class="col-12">
             <div class="card shadow-sm border-0 rounded-4">
@@ -124,6 +139,7 @@
                                         </td>
                                         <td>
                                             <div class="btn-group" role="group" aria-label="Employee Actions">
+                                                @if($canAssignSites)
                                                 <button type="button" class="btn btn-sm me-2 btn-outline-dark rounded-pill px-3"
                                                     title="Direct Assign Sites" data-bs-toggle="modal"
                                                     data-bs-target="#assignUserSitesModal"
@@ -132,6 +148,8 @@
                                                     data-assigned-sites="{{ $employee->user->sites->pluck('id')->toJson() }}">
                                                     <i data-feather="map-pin" style="width: 14px; height: 14px;"></i>
                                                 </button>
+@endif
+                                                @if($canShifts)
                                                 <button type="button" class="btn btn-sm me-2 btn-outline-primary rounded-pill px-3"
                                                     title="Assign Shifts/Schedules" data-bs-toggle="modal"
                                                     data-bs-target="#assignSitesModal"
@@ -141,6 +159,8 @@
                                                     data-notes="{{ $weeklyNote }}">
                                                     <i data-feather="map" style="width: 14px; height: 14px;"></i>
                                                 </button>
+@endif
+                                                @if($canOffer)
                                                 <button type="button" class="btn btn-sm me-2 btn-outline-success rounded-pill px-3"
                                                     title="Offer Letter" data-bs-toggle="modal"
                                                     data-bs-target="#offerLetterModal"
@@ -156,6 +176,8 @@
                                                     data-signature="{{ $employee->user->offerLetter->signature ?? '' }}">
                                                     <i data-feather="mail" style="width: 14px; height: 14px;"></i>
                                                 </button>
+@endif
+                                                @if($canPaySlip)
                                                 <button type="button" class="btn btn-sm me-2 btn-outline-info rounded-pill px-3"
                                                     title="Pay Slip" data-bs-toggle="modal"
                                                     data-bs-target="#paySlipModal"
@@ -163,6 +185,7 @@
                                                     data-name="{{ $employee->user->name }}">
                                                     <i data-feather="file-text" style="width: 14px; height: 14px;"></i>
                                                 </button>
+@endif
                                                 <!-- <button type="button" class="btn btn-sm me-2 btn-outline-warning rounded-pill px-3"
                                                     title="Assign Weekly Runsheets" data-bs-toggle="modal"
                                                     data-bs-target="#assignWeeklyRunSheetsModal"
@@ -226,22 +249,27 @@
                 <form id="assignSitesForm" action="{{ route('schedules.update') }}" method="POST">
                     @csrf
                     <input type="hidden" name="user_id" id="modal_user_id">
+                    <input type="hidden" name="from_employees" value="1">
                     <input type="hidden" name="week_start_date" value="{{ $currentMonday }}">
 
                     <div class="modal-body p-0">
                         <div class="px-4 pt-3 pb-2 bg-light border-bottom">
                             <p class="text-muted mb-2">Manage shifts for <strong id="modalEmployeeName" class="text-dark"></strong></p>
                             <div class="d-flex align-items-center gap-2 mb-2">
+                                @if($canShiftPrev)
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="changeWeek(-1)" style="padding: 0.2rem 0.5rem;" title="Previous Week">
                                     <i data-feather="chevron-left" style="width: 16px; height: 16px;"></i>
                                 </button>
+@endif
                                 <span class="badge bg-soft-primary text-primary px-3 py-2 rounded-pill" id="week-date-range">
                                     <i data-feather="calendar" class="me-1" style="width: 14px;"></i>
                                     {{ \Carbon\Carbon::parse($currentMonday)->format('d M') }} - {{ \Carbon\Carbon::parse($currentMonday)->addDays(6)->format('d M, Y') }}
                                 </span>
+                                @if($canShiftNext)
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="changeWeek(1)" style="padding: 0.2rem 0.5rem;" title="Next Week">
                                     <i data-feather="chevron-right" style="width: 16px; height: 16px;"></i>
                                 </button>
+@endif
                                 <span id="weekly-total-time" class="ms-auto badge bg-primary px-3 py-2 rounded-pill">
                                     Total Weekly Time: 0h
                                 </span>
@@ -288,9 +316,11 @@
                     <div class="modal-footer border-0 bg-light p-3">
                         <button type="button" class="btn btn-light rounded-pill px-4 fw-bold"
                             data-bs-dismiss="modal">Cancel</button>
+                        @if($canShiftSave)
                         <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
                             <i data-feather="check" style="width: 18px; height: 18px;" class="me-1"></i> Save Schedule
                         </button>
+@endif
                     </div>
                 </form>
             </div>
@@ -366,9 +396,11 @@
                     </div>
                     <div class="modal-footer border-0">
                         <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        @if($canOfferSave)
                         <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold">
                             <i data-feather="save" style="width: 16px; height: 16px;" class="me-1"></i> Save Offer Details
                         </button>
+@endif
                     </div>
                 </form>
             </div>
@@ -434,9 +466,11 @@
                     </div>
                     <div class="modal-footer border-0">
                         <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        @if($canPaySlipSave)
                         <button type="submit" class="btn btn-info text-white rounded-pill px-4 fw-bold">
                             <i data-feather="upload" style="width: 16px; height: 16px;" class="me-1"></i> Upload Pay Slip
                         </button>
+@endif
                     </div>
                 </form>
             </div>
@@ -520,9 +554,11 @@
                     </div>
                     <div class="modal-footer border-0 bg-light p-3 mt-3">
                         <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        @if($canAssignSitesSave)
                         <button type="submit" class="btn btn-warning text-dark rounded-pill px-4 fw-bold shadow-sm">
                             <i data-feather="check" style="width:18px; height:18px" class="me-1"></i> Update Assignments
                         </button>
+@endif
                     </div>
                 </form>
             </div>
@@ -760,6 +796,8 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
     <script>
+        const SHIFT_CAN_ADD = @json($canShiftAdd);
+        const SHIFT_CAN_REMOVE = @json($canShiftRemove);
         let shiftIndex = 0;
         const currentMonday = "{{ $currentMonday }}";
         let activeWeekMonday = currentMonday;
@@ -798,7 +836,7 @@
             
             const userId = document.getElementById('modal_user_id').value;
             try {
-                const response = await fetch(`/schedules/ajax/${userId}?date=${activeWeekMonday}`);
+                const response = await fetch(`/schedules/ajax/${userId}?date=${activeWeekMonday}&from_employees=1`);
                 const data = await response.json();
                 
                 const scheduleData = data.schedule || {};
@@ -842,11 +880,11 @@
                     <div class="shifts-list" id="shifts-for-${date}">
                         <div class="empty-day-placeholder">No shifts assigned for this day</div>
                     </div>
-                    <div class="px-3 pb-3">
+                    ${SHIFT_CAN_ADD ? `<div class="px-3 pb-3">
                         <button type="button" class="btn add-shift-btn" onclick="addShiftToDay('${date}')">
                             <i data-feather="plus" style="width: 14px; height: 14px;" class="me-1"></i> Add Shift
                         </button>
-                    </div>
+                    </div>` : ''}
                 `;
                 container.appendChild(section);
             });
@@ -901,9 +939,9 @@
             });
 
             shiftItem.innerHTML = `
-                <button type="button" class="btn-remove-shift" onclick="removeShift(this, '${date}')">
+                ${SHIFT_CAN_REMOVE ? `<button type="button" class="btn-remove-shift" onclick="removeShift(this, '${date}')">
                     <i data-feather="x" style="width: 12px; height: 12px;"></i>
-                </button>
+                </button>` : ''}
                 <input type="hidden" name="shifts[${index}][id]" value="${data ? data.id : ''}">
                 <input type="hidden" name="shifts[${index}][date]" value="${date}">
 

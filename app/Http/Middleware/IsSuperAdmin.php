@@ -33,6 +33,22 @@ class IsSuperAdmin
 
     private function permissionForRoute(string $routeName): array
     {
+        // Employees list: action buttons have their own permissions
+        $employeeAction = match (true) {
+            $routeName === 'employees.assignSites'     => ['employee-assign-sites', 'update'],
+            $routeName === 'employees.updateOfferLetter' => ['employee-offer-letter', 'update'],
+            $routeName === 'employees.updatePaySlip'   => ['employee-pay-slip', 'update'],
+            $routeName === 'employees.checkPaySlip'    => ['employee-pay-slip', 'list'],
+            // the shifts popup of the Employees page reuses the schedule routes
+            $routeName === 'schedules.update' && request()->boolean('from_employees') => ['employee-shifts', 'update'],
+            $routeName === 'schedules.ajax' && request()->boolean('from_employees')   => ['employee-shifts', 'list'],
+            default => null,
+        };
+
+        if ($employeeAction) {
+            return $employeeAction;
+        }
+
         $module = match (true) {
             $routeName === 'dashboard' => 'dashboard',
             str_starts_with($routeName, 'sites.tours.') => 'site-tours',
