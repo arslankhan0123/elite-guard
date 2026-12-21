@@ -5,6 +5,8 @@ namespace App\Repositories;
 use App\Models\Assessment;
 use App\Models\DailyVehicleChecklist;
 use App\Models\DailyVehicleChecklistImage;
+use App\Models\RequestForm;
+use App\Models\RequestFormAttachment;
 use App\Models\ShiftAdjustmentForm;
 use App\Models\FireWatchReport;
 use App\Models\FireWatchPatrolLog;
@@ -239,6 +241,62 @@ class FormsRepository
                 'supervisor',
                 'approvingSupervisor',
             ]),
+        ];
+    }
+
+    public function storeRequestForm(Request $request)
+    {
+        $user = Auth::user();
+
+        $requestForm = DB::transaction(function () use ($request, $user) {
+            $requestForm = RequestForm::create([
+                'user_id'               => $user->id,
+                'employee_id'           => $request->employee_id,
+                'city_id'               => $request->city_id,
+                'request_type'          => $request->request_type,
+                'priority'              => $request->priority ?: 'Normal',
+                'required_date'         => $request->required_date ?: null,
+                'subject'               => $request->subject,
+                'description'           => $request->description,
+                'declaration_confirmed' => $request->boolean('declaration_confirmed'),
+                'status'                => 'Pending',
+            ]);
+
+            return $requestForm;
+        });
+
+        $relativeDirectory = 'documents/RequestForms/attachments';
+        $directory = storage_path('app/public/' . $relativeDirectory);
+
+        foreach ((array) $request->file('attachments', []) as $file) {
+            if (! $file) {
+                continue;
+            }
+
+            File::ensureDirectoryExists($directory);
+
+            $originalName = $file->getClientOriginalName();
+            $mimeType     = $file->getClientMimeType();
+            $fileSize     = $file->getSize();
+            $extension    = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+            $extension    = $extension === 'jpeg' ? 'jpg' : $extension;
+            $fileName     = $user->id . '_request_' . time() . '_' . Str::random(16) . '.' . $extension;
+
+            $file->move($directory, $fileName);
+
+            RequestFormAttachment::create([
+                'request_form_id' => $requestForm->id,
+                'file_path'       => url('storage/' . $relativeDirectory . '/' . $fileName),
+                'original_name'   => $originalName,
+                'mime_type'       => $mimeType,
+                'file_size'       => $fileSize,
+            ]);
+        }
+
+        return [
+            'status'  => true,
+            'message' => 'Request submitted successfully.',
+            'request' => $requestForm->fresh(['attachments', 'city', 'user:id,name,email']),
         ];
     }
 

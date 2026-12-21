@@ -48,6 +48,7 @@
                                 <option value="assessments" {{ $type == 'assessments' ? 'selected' : '' }}>Assessment Form</option>
                                 <option value="vehicle-checklist" {{ $type == 'vehicle-checklist' ? 'selected' : '' }}>Daily Vehicle Checklist Form</option>
                                 <option value="shift-adjustment" {{ $type == 'shift-adjustment' ? 'selected' : '' }}>Shift Adjustment Form</option>
+                                <option value="request-form" {{ $type == 'request-form' ? 'selected' : '' }}>Request Form</option>
                             </select>
                         </div>
                     </div>

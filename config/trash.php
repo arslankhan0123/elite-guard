@@ -27,6 +27,7 @@ use App\Models\ReportGeneralForm;
 use App\Models\ReportIncidentForm;
 use App\Models\ReportSecurityGuardDisciplinaryForm;
 use App\Models\Schedule;
+use App\Models\RequestForm;
 use App\Models\ShiftAdjustmentForm;
 use App\Models\ShiftAttendance;
 use App\Models\Site;
@@ -104,5 +105,6 @@ return [
         'report-vehicle'      => ['label' => 'Report: Vehicle Checklist', 'model' => DailyVehicleChecklist::class, 'permission' => 'reports-forms', 'title' => ['vehicle', 'user.name', 'date'], 'files' => $reportFiles, 'child_relations' => $reportChildren, 'child_files' => $reportChildFiles],
         'report-fire-watch'   => ['label' => 'Report: Fire Watch', 'model' => FireWatchReport::class, 'permission' => 'reports-forms', 'title' => ['client_site_name', 'commenced_date'], 'files' => $reportFiles, 'child_relations' => $reportChildren, 'child_files' => $reportChildFiles],
         'report-shift-adjustment' => ['label' => 'Report: Shift Adjustment', 'model' => ShiftAdjustmentForm::class, 'permission' => 'reports-forms', 'title' => ['employee_name', 'current_date'], 'files' => $reportFiles, 'child_relations' => $reportChildren, 'child_files' => $reportChildFiles],
+        'report-request-form' => ['label' => 'Report: Request Form', 'model' => RequestForm::class, 'permission' => 'reports-forms', 'title' => ['subject', 'user.name', 'request_type'], 'child_relations' => ['attachments'], 'child_files' => ['file_path']],
     ],
 ];

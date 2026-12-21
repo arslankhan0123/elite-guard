@@ -14,4 +14,6 @@
     @include('admin.unified-reports.tables.fire-watch')
 @elseif($type == 'shift-adjustment')
     @include('admin.unified-reports.tables.shift-adjustment')
+@elseif($type == 'request-form')
+    @include('admin.unified-reports.tables.request-form')
 @endif

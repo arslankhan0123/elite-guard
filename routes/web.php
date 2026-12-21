@@ -815,6 +815,19 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
             ]);
         }
 
+        foreach (\App\Models\RequestForm::with('user')->latest()->take(5)->get() as $reqForm) {
+            $recentForms->push([
+                'id' => $reqForm->id,
+                'type_key' => 'request-form',
+                'type_name' => 'Request Form',
+                'badge_class' => 'bg-info-subtle text-info border border-info-subtle',
+                'user_name' => $reqForm->user?->name ?? 'N/A',
+                'site_name' => 'N/A',
+                'date' => $reqForm->created_at ? $reqForm->created_at->format('d-M g:i A') : 'N/A',
+                'created_at' => $reqForm->created_at,
+            ]);
+        }
+
         $forms = $recentForms->sortByDesc('created_at')->take(5)->values();
 
         // Compute weekly site tour totals and the number of tour items scanned.

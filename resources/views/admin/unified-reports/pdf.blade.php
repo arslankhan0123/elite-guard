@@ -391,6 +391,11 @@
                 }
             }
         }
+        if ($report->relationLoaded('attachments')) {
+            foreach ($report->getRelation('attachments') as $attachment) {
+                if ($attachment->isImage()) $mediaItems->push(['attachment', $attachment->file_path]);
+            }
+        }
     @endphp
     @if($mediaItems->count())
         <div class="card">

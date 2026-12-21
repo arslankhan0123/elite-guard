@@ -73,6 +73,11 @@ class UnifiedReportController extends Controller
                 $this->applyFilters($query, $request);
                 $data['adjustments'] = $query->latest()->paginate(10)->withQueryString();
                 break;
+            case 'request-form':
+                $query = \App\Models\RequestForm::with(['user', 'attachments', 'city']);
+                $this->applyFilters($query, $request);
+                $data['requests'] = $query->latest()->paginate(10)->withQueryString();
+                break;
         }
 
         if ($request->ajax()) {
@@ -94,8 +99,9 @@ class UnifiedReportController extends Controller
                 $query->whereHas('shift', function ($q) use ($siteId) {
                     $q->where('site_id', $siteId);
                 });
-            } else if ($query->getModel() instanceof \App\Models\Assessment) {
-                // Assessment does not have site_id
+            } else if ($query->getModel() instanceof \App\Models\Assessment
+                || $query->getModel() instanceof \App\Models\RequestForm) {
+                // Assessment / Request Form do not have site_id
             } else {
                 $query->where('site_id', $siteId);
             }
@@ -138,7 +144,7 @@ class UnifiedReportController extends Controller
     {
         $report = $this->getReportInstance($type, $id);
         $title = ucwords(str_replace('-', ' ', $type)) . ' Details';
-        $attributes = $this->displayAttributes($report);
+        $attributes = $this->withRelationNames($report, $this->displayAttributes($report));
 
         return view('admin.unified-reports.show', compact('report', 'type', 'title', 'attributes'));
     }
@@ -150,7 +156,9 @@ class UnifiedReportController extends Controller
 
         $attributes = $this->displayAttributes($report)->except($this->mediaFields());
 
-        return view('admin.unified-reports.edit', compact('report', 'type', 'title', 'attributes'));
+        $selectOptions = $this->editSelectOptions($type);
+
+        return view('admin.unified-reports.edit', compact('report', 'type', 'title', 'attributes', 'selectOptions'));
     }
 
     public function update(Request $request, $type, $id)
@@ -169,6 +177,18 @@ class UnifiedReportController extends Controller
                 ? 'nullable|date'
                 : 'nullable';
         }
+        if ($type === 'request-form') {
+            $rules = array_merge($rules, [
+                'request_type'  => ['required', \Illuminate\Validation\Rule::in(\App\Models\RequestForm::REQUEST_TYPES)],
+                'priority'      => ['required', \Illuminate\Validation\Rule::in(\App\Models\RequestForm::PRIORITIES)],
+                'status'        => ['required', \Illuminate\Validation\Rule::in(\App\Models\RequestForm::STATUSES)],
+                'city_id'       => ['nullable', \Illuminate\Validation\Rule::exists('cities', 'id')->whereNull('deleted_at')],
+                'subject'       => 'required|string|max:255',
+                'description'   => 'required|string',
+                'employee_id'   => 'nullable|string|max:100',
+            ]);
+        }
+
         $validated = $request->validate($rules);
 
         foreach ($validated as $key => $value) {
@@ -210,7 +230,7 @@ class UnifiedReportController extends Controller
     {
         $report = $this->getReportInstance($type, $id);
         $title = ucwords(str_replace('-', ' ', $type)) . ' Report';
-        $attributes = $this->displayAttributes($report);
+        $attributes = $this->withRelationNames($report, $this->displayAttributes($report));
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.unified-reports.pdf', compact('report', 'type', 'title', 'attributes'));
         return $pdf->download(str_replace(' ', '_', strtolower($title)) . '_' . $id . '.pdf');
@@ -265,6 +285,7 @@ class UnifiedReportController extends Controller
             'vehicle-checklist' => [DailyVehicleChecklist::class, ['user', 'issueImages']],
             'fire-watch' => [\App\Models\FireWatchReport::class, ['user', 'patrolLogs']],
             'shift-adjustment' => [\App\Models\ShiftAdjustmentForm::class, ['user']],
+            'request-form' => [\App\Models\RequestForm::class, ['user', 'attachments', 'city']],
         ];
 
         abort_unless(isset($config[$type]), 404);
@@ -279,6 +300,37 @@ class UnifiedReportController extends Controller
         return collect(array_keys($report->getAttributes()))
             ->reject(fn ($key) => in_array($key, ['id', 'user_id', 'created_at', 'updated_at', 'deleted_at']))
             ->mapWithKeys(fn ($key) => [$key => $report->getAttribute($key)]);
+    }
+
+    /** Replace *_id attributes of related records with a readable name (details page / PDF). */
+    private function withRelationNames($report, $attributes)
+    {
+        if (! $attributes->has('city_id') || ! method_exists($report, 'city')) {
+            return $attributes;
+        }
+
+        return $attributes->mapWithKeys(function ($value, $key) use ($report) {
+            return $key === 'city_id'
+                ? ['city' => $report->city?->name ?? 'N/A']
+                : [$key => $value];
+        });
+    }
+
+    /** Dropdown options for the edit page: field => [value => label]. */
+    private function editSelectOptions(string $type): array
+    {
+        if ($type !== 'request-form') {
+            return [];
+        }
+
+        $list = fn (array $items) => array_combine($items, $items);
+
+        return [
+            'request_type' => $list(\App\Models\RequestForm::REQUEST_TYPES),
+            'priority'     => $list(\App\Models\RequestForm::PRIORITIES),
+            'status'       => $list(\App\Models\RequestForm::STATUSES),
+            'city_id'      => ['' => 'Select city'] + \App\Models\City::orderBy('name')->pluck('name', 'id')->all(),
+        ];
     }
 
     private function mediaFields(): array

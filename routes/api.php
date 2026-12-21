@@ -127,6 +127,9 @@ Route::middleware('auth:api')->group(function () {
         Route::group(['prefix' => '/shift-adjustment'], function () {
             Route::post('/store', [FormsApiController::class, 'storeShiftAdjustmentForm']);
         });
+        Route::group(['prefix' => '/request-form'], function () {
+            Route::post('/store', [FormsApiController::class, 'storeRequestForm']);
+        });
     });
 
     Route::group(['prefix' => '/reports'], function () {
