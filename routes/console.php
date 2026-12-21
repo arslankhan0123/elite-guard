@@ -26,3 +26,6 @@ Schedule::command('tenants:add-tax-rate')->dailyAt('08:05');
 
 // Daily database backup (master + default + all tenant DBs) -> Google Drive, keeps today + previous 5 days
 Schedule::command('db:backup-drive')->dailyAt('02:30')->withoutOverlapping()->runInBackground();
+
+// Delete old data (admin notifications older than 2 months, see config/data_cleanup.php) - enable when ready
+// Schedule::command('data:cleanup')->dailyAt('03:30');

@@ -95,6 +95,91 @@ class TenantPurgeService
         ];
     }
 
+    /**
+     * Delete uploaded files (URLs / paths exactly as stored in the DB) ONLY when no database
+     * references them any more (master, default and every tenant DB are scanned).
+     * Call this AFTER the records that pointed to the files were removed.
+     * If any database cannot be scanned nothing is deleted.
+     *
+     * @return array{deleted:int,kept_shared:int,bytes:int}
+     */
+    public function deleteUnreferencedFiles(array $rawValues): array
+    {
+        $result     = ['deleted' => 0, 'kept_shared' => 0, 'bytes' => 0];
+        $candidates = [];
+
+        foreach ($rawValues as $raw) {
+            if (! is_string($raw) || $raw === '' || str_starts_with($raw, 'data:')) {
+                continue;
+            }
+
+            if (! preg_match_all(self::FILE_REGEX, $raw, $m)) {
+                continue;
+            }
+
+            foreach ($m[0] as $piece) {
+                $token = $this->normalize($piece);
+                $path  = $token === null ? null : $this->resolveFile($token);
+
+                if ($path !== null) {
+                    $candidates[$token] = $path;
+                }
+            }
+        }
+
+        if (empty($candidates)) {
+            return $result;
+        }
+
+        $wanted = [];
+        foreach (array_keys($candidates) as $token) {
+            $wanted[$token] = true;
+            $wanted['basename:' . basename($token)] = true;
+        }
+
+        $databases = array_merge(
+            [config('database.connections.master.database'), config('database.connections.mysql.database')],
+            Tenant::on('master')->pluck('db_name')->all()
+        );
+
+        $referenced = [];
+        foreach (array_unique(array_filter($databases)) as $db) {
+            if (! $this->databaseExists($db)) {
+                continue;
+            }
+
+            try {
+                $referenced += $this->collectTokens($this->connect('purge_scan', $db), $db, $wanted);
+            } catch (\Throwable $e) {
+                throw new \RuntimeException("Could not safely check database `{$db}` for shared media, no file was deleted. ({$e->getMessage()})");
+            }
+
+            DB::purge('purge_scan');
+        }
+
+        $root = realpath(storage_path('app/public'));
+
+        foreach ($candidates as $token => $path) {
+            if (isset($referenced[$token]) || isset($referenced['basename:' . basename($token)])) {
+                $result['kept_shared']++;
+                continue;
+            }
+
+            $real = realpath($path);
+            if ($real === false || ! is_file($real) || ! str_starts_with($real, $root . DIRECTORY_SEPARATOR)) {
+                continue;
+            }
+
+            $size = @filesize($real) ?: 0;
+            if (@unlink($real)) {
+                $result['deleted']++;
+                $result['bytes'] += $size;
+            }
+        }
+
+        return $result;
+    }
+
     private function assertSafeToDrop(string $dbName): void
     {
         if (! preg_match('/^elite_guard_tenant_[a-z0-9_]+$/', $dbName)) {

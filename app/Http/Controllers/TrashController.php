@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TrashPurgeService;
 use App\Traits\CommonTrait;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\Request;
@@ -181,40 +182,7 @@ class TrashController extends Controller
     /** Permanently delete one trashed record (and its child rows); returns the file paths to remove afterwards. */
     private function purge(array $cfg, $record): array
     {
-        $files = [];
-
-        DB::transaction(function () use ($record, $cfg, &$files) {
-            foreach ($cfg['files'] ?? [] as $field) {
-                $files = array_merge($files, $this->flatten($record->getAttribute($field)));
-            }
-
-            foreach ($cfg['child_relations'] ?? [] as $relation) {
-                if (! method_exists($record, $relation)) {
-                    continue;
-                }
-                foreach ($record->{$relation}()->get() as $child) {
-                    foreach ($cfg['child_files'] ?? [] as $field) {
-                        $files = array_merge($files, $this->flatten($child->getAttribute($field)));
-                    }
-                    $child->delete();
-                }
-            }
-
-            foreach ($cfg['children'] ?? [] as $child) {
-                $record->{$child}()->withTrashed()->get()->each->forceDelete();
-            }
-
-            if ($relation = $cfg['user_relation'] ?? null) {
-                $user = $record->{$relation}()->withTrashed()->first();
-                $this->DeleteEmployeeDocuments($user); // uploaded documents of the employee
-                $record->forceDelete();
-                $user?->forceDelete();
-            } else {
-                $record->forceDelete();
-            }
-        });
-
-        return $files;
+        return app(TrashPurgeService::class)->purgeRecord($cfg, $record);
     }
 
     // ───────────────────────────── helpers ─────────────────────────────
@@ -287,20 +255,6 @@ class TrashController extends Controller
             ->all();
 
         return $parts ? implode(' · ', $parts) : '#' . $record->getKey();
-    }
-
-    private function flatten($value): array
-    {
-        if (is_string($value) && str_starts_with(trim($value), '[')) {
-            $decoded = json_decode($value, true);
-            $value = is_array($decoded) ? $decoded : $value;
-        }
-
-        return collect(is_array($value) ? $value : [$value])
-            ->flatten()
-            ->filter(fn ($item) => is_string($item) && $item !== '')
-            ->values()
-            ->all();
     }
 
     /** Remove an uploaded file given as URL, public path or storage path (only inside public/ or storage/app/public). */
