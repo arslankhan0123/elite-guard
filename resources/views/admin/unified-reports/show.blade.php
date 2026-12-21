@@ -120,6 +120,24 @@
                     </div>
                     @endif
 
+                    @if(method_exists($report, 'attachments') && $report->attachments->count() > 0)
+                    <div class="row mb-4">
+                        <div class="col-12"><h5 class="border-bottom pb-2 text-primary"><i class="mdi mdi-paperclip"></i> Attachments</h5></div>
+                        <div class="col-12 d-flex flex-wrap gap-2">
+                            @foreach($report->attachments as $attachment)
+                                <a href="{{ $attachment->file_path }}" target="_blank" class="border rounded p-2 text-center text-decoration-none" style="min-width: 120px;">
+                                    @if($attachment->isImage())
+                                        <img src="{{ $attachment->file_path }}" alt="{{ $attachment->original_name }}" class="img-fluid rounded" style="max-height: 150px; max-width: 150px; object-fit: cover;">
+                                    @else
+                                        <i class="mdi mdi-file-pdf-box text-danger" style="font-size: 48px;"></i>
+                                    @endif
+                                    <div class="small text-muted mt-1">{{ \Illuminate\Support\Str::limit($attachment->original_name ?? basename($attachment->file_path), 24) }}</div>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
+
                     @php $signatureFields = ['signature' => 'Signature', 'employee_signature' => 'Employee Signature', 'supervisor_signature' => 'Supervisor Signature']; @endphp
                     @if(collect($signatureFields)->keys()->contains(fn ($field) => filled($report->getAttribute($field))))
                     <div class="row mb-4">

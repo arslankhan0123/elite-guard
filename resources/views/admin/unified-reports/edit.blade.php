@@ -42,6 +42,7 @@
                         @endif
 
                         <div class="row">
+                            @php $selectOptions = $selectOptions ?? []; @endphp
                             @foreach($attributes as $key => $value)
                                 @php
                                     $isDateValue = $value instanceof \DateTimeInterface;
@@ -57,29 +58,36 @@
                                 @endphp
 
                                 <div class="{{ $isLongText ? 'col-12' : 'col-md-6' }} mb-3">
-                                    <label for="{{ $key }}" class="form-label fw-semibold text-dark">
-                                        {{ ucwords(str_replace('_', ' ', $key)) }}
+                                    <label for="field_{{ $key }}" class="form-label fw-semibold text-dark">
+                                        {{ $key === 'city_id' ? 'City' : ucwords(str_replace('_', ' ', $key)) }}
                                     </label>
 
                                     @if($isLongText)
-                                        <textarea name="{{ $key }}" id="{{ $key }}" class="form-control rounded-3" rows="4">{{ old($key, $isArray ? json_encode($value, JSON_PRETTY_PRINT) : $value) }}</textarea>
+                                        <textarea name="{{ $key }}" id="field_{{ $key }}" class="form-control rounded-3" rows="4">{{ old($key, $isArray ? json_encode($value, JSON_PRETTY_PRINT) : $value) }}</textarea>
+                                    @elseif(isset($selectOptions[$key]))
+                                        <select name="{{ $key }}" id="field_{{ $key }}" class="form-select rounded-3">
+                                            @foreach($selectOptions[$key] as $optionValue => $optionLabel)
+                                                <option value="{{ $optionValue }}" {{ (string) old($key, $value) === (string) $optionValue ? 'selected' : '' }}>{{ $optionLabel }}</option>
+                                            @endforeach
+                                        </select>
                                     @elseif(trim(strtolower($key)) == 'decision')
-                                        <select name="{{ $key }}" id="{{ $key }}" class="form-select rounded-3">
+                                        <select name="{{ $key }}" id="field_{{ $key }}" class="form-select rounded-3">
                                             <option value="Pending" {{ old($key, $value) == 'Pending' || old($key, $value) == '' || is_null($value) ? 'selected' : '' }}>Pending</option>
                                             <option value="Approved" {{ old($key, $value) == 'Approved' ? 'selected' : '' }}>Approved</option>
                                             <option value="Denied" {{ old($key, $value) == 'Denied' ? 'selected' : '' }}>Denied</option>
                                         </select>
                                     @elseif($report->hasCast($key, 'boolean'))
-                                        <select name="{{ $key }}" id="{{ $key }}" class="form-select rounded-3">
-                                            <option value="1" {{ old($key, $value) == '1' || old($key, $value) == 'true' ? 'selected' : '' }}>Yes</option>
-                                            <option value="0" {{ old($key, $value) == '0' || old($key, $value) == 'false' || is_null(old($key, $value)) ? 'selected' : '' }}>No</option>
+                                        @php $boolValue = filter_var(old($key, $value), FILTER_VALIDATE_BOOLEAN); @endphp
+                                        <select name="{{ $key }}" id="field_{{ $key }}" class="form-select rounded-3">
+                                            <option value="1" {{ $boolValue ? 'selected' : '' }}>Yes</option>
+                                            <option value="0" {{ ! $boolValue ? 'selected' : '' }}>No</option>
                                         </select>
                                     @elseif($isDate)
-                                        <input type="date" name="{{ $key }}" id="{{ $key }}" class="form-control rounded-3" value="{{ old($key, ($value instanceof \Carbon\Carbon || $value instanceof \Illuminate\Support\Carbon) ? $value->format('Y-m-d') : (!empty($value) ? date('Y-m-d', strtotime($value)) : '')) }}">
+                                        <input type="date" name="{{ $key }}" id="field_{{ $key }}" class="form-control rounded-3" value="{{ old($key, ($value instanceof \Carbon\Carbon || $value instanceof \Illuminate\Support\Carbon) ? $value->format('Y-m-d') : (!empty($value) ? date('Y-m-d', strtotime($value)) : '')) }}">
                                     @elseif($isTime)
-                                        <input type="time" name="{{ $key }}" id="{{ $key }}" class="form-control rounded-3" value="{{ old($key, $value) }}">
+                                        <input type="time" name="{{ $key }}" id="field_{{ $key }}" class="form-control rounded-3" value="{{ old($key, $value) }}">
                                     @else
-                                        <input type="text" name="{{ $key }}" id="{{ $key }}" class="form-control rounded-3" value="{{ old($key, $value) }}">
+                                        <input type="text" name="{{ $key }}" id="field_{{ $key }}" class="form-control rounded-3" value="{{ old($key, $value) }}">
                                     @endif
 
                                     @error($key)
@@ -135,6 +143,22 @@
                                 </div>
                             @endif
                         @endforeach
+
+                        @if($report->relationLoaded('attachments') && $report->attachments->count())
+                            <h5 class="border-bottom pb-2 mt-4 text-primary">Attachments</h5>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($report->attachments as $attachment)
+                                    <a href="{{ $attachment->file_path }}" target="_blank" class="border rounded p-2 text-center text-decoration-none">
+                                        @if($attachment->isImage())
+                                            <img src="{{ $attachment->file_path }}" class="rounded" style="width:120px;height:100px;object-fit:cover" alt="Attachment">
+                                        @else
+                                            <i class="mdi mdi-file-pdf-box text-danger" style="font-size: 48px;"></i>
+                                        @endif
+                                        <div class="small text-muted">{{ \Illuminate\Support\Str::limit($attachment->original_name ?? basename($attachment->file_path), 20) }}</div>
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
 
                         @if($report->getAttribute('documents'))
                             <h5 class="border-bottom pb-2 mt-4 text-primary">Documents / Inspection Result</h5>

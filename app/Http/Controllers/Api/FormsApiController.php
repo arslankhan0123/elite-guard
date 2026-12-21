@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\RequestForm;
 use App\Repositories\FormsRepository;
 use App\Repositories\NumberRepository;
 use App\Traits\ApiResponser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class FormsApiController extends Controller
 {
@@ -362,6 +365,73 @@ class FormsApiController extends Controller
         $data = $this->formsRepo->storeShiftAdjustmentForm($request);
 
         return $this->successResponse($data, 'Shift Adjustment Form stored successfully.');
+    }
+
+    /**
+     * @OA\Post(
+     *     path="/api/forms/request-form/store",
+     *     summary="Submit a Request Form",
+     *     description="Employee request (time off, shift change, overtime, uniform, ...). The employee is taken from the logged in user (user_id); employee_id and city_id (from GET /api/cities) come from the app form.",
+     *     tags={"Forms"},
+     *     security={{"bearerAuth":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\MediaType(
+     *             mediaType="multipart/form-data",
+     *             @OA\Schema(
+     *             required={"employee_id","city_id","request_type","priority","subject","description","declaration_confirmed"},
+     *             @OA\Property(property="employee_id", type="string", example="EMP-1024", description="Employee ID (company employee number)"),
+     *             @OA\Property(property="city_id", type="integer", example=1, description="Branch / city: id of a city from GET /api/cities"),
+     *             @OA\Property(property="request_type", type="string", example="Time-Off / Leave Request", enum={"Time-Off / Leave Request","Shift Change / Swap Request","Overtime Request","Availability Update","Uniform Request","Equipment Request","Vehicle Maintenance / Repair Request","Fuel / Expense Reimbursement","Payroll / Missing Hours Correction","Employment Documents Request","Complaint / Workplace Concern","Other / General Request"}),
+     *             @OA\Property(property="priority", type="string", example="Normal", enum={"Normal","Urgent"}),
+     *             @OA\Property(property="required_date", type="string", format="date", example="2026-12-30", nullable=true),
+     *             @OA\Property(property="subject", type="string", example="Leave on 30 Dec"),
+     *             @OA\Property(property="description", type="string", example="I need one day off for a family event."),
+     *             @OA\Property(property="attachments[]", type="array", @OA\Items(type="string", format="binary"), description="Photos (JPG, PNG) or PDF, up to 32 MB each"),
+     *             @OA\Property(property="declaration_confirmed", type="boolean", example=true, description="Employee declaration: the information is accurate and complete (must be true)")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=200, description="Request submitted successfully"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
+    public function storeRequestForm(Request $request)
+    {
+        Log::info('storeRequestForm called with data: ' . json_encode($request->except('attachments')));
+
+        $this->normalizeMultipartBooleans($request, ['declaration_confirmed']);
+
+        $validator = Validator::make($request->all(), [
+            'employee_id'           => 'required|string|max:100',
+            'city_id'               => ['required', 'integer', Rule::exists('cities', 'id')->whereNull('deleted_at')],
+            'request_type'          => ['required', 'string', Rule::in(RequestForm::REQUEST_TYPES)],
+            'priority'              => ['required', 'string', Rule::in(RequestForm::PRIORITIES)],
+            'required_date'         => 'nullable|date',
+            'subject'               => 'required|string|max:255',
+            'description'           => 'required|string',
+            'attachments'           => 'nullable|array',
+            'attachments.*'         => 'file|mimes:jpg,jpeg,png,webp,pdf|max:32768',
+            'declaration_confirmed' => 'required|accepted',
+        ], [
+            'city_id.exists'                 => 'The selected city does not exist.',
+            'declaration_confirmed.accepted' => 'Please confirm that the information is correct.',
+            'attachments.*.max'              => 'Each attachment must be 32 MB or smaller.',
+            'attachments.*.mimes'            => 'Attachments must be photos (JPG, PNG) or PDF files.',
+        ]);
+
+        // always answer with JSON (never a redirect), whatever Accept header the client sends
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $data = $this->formsRepo->storeRequestForm($request);
+
+        return $this->successResponse($data, 'Request submitted successfully.');
     }
 
     /**
