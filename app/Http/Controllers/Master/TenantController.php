@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\Master\Tenant;
 use App\Models\Master\TenantUserLookup;
+use App\Services\TenantPurgeService;
 use App\Services\TenantService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class TenantController extends Controller
@@ -216,5 +218,37 @@ class TenantController extends Controller
 
         $status = $tenant->is_active ? 'activated' : 'deactivated';
         return back()->with('success', "Tenant \"{$tenant->name}\" has been {$status}.");
+    }
+
+    /**
+     * Permanently delete a tenant: database, master records and its own media files.
+     * Media that is also referenced by any other database is kept.
+     */
+    public function destroy(Request $request, Tenant $tenant, TenantPurgeService $purger)
+    {
+        $request->validate(['confirm_name' => 'required|string']);
+
+        if (trim($request->input('confirm_name')) !== $tenant->name) {
+            return back()->with('error', 'Tenant was NOT deleted: the name you typed does not match.');
+        }
+
+        $name = $tenant->name;
+
+        try {
+            $result = $purger->purge($tenant);
+        } catch (\Throwable $e) {
+            Log::error("Tenant delete failed for #{$tenant->id}: " . $e->getMessage());
+
+            return back()->with('error', 'Tenant was NOT deleted: ' . $e->getMessage());
+        }
+
+        $mb = round($result['bytes_freed'] / 1048576, 1);
+
+        return redirect()->route('master.tenants.index')->with(
+            'success',
+            "Tenant \"{$name}\" deleted. Database `{$result['database']}` dropped, "
+            . "{$result['files_deleted']} media files removed ({$mb} MB freed)"
+            . ($result['files_kept_shared'] ? ", {$result['files_kept_shared']} files kept because other tenants/databases also use them." : '.')
+        );
     }
 }

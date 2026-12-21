@@ -27,6 +27,7 @@ Route::prefix('master')->name('master.')->group(function () {
             Route::get('/{tenant}/edit',   [TenantController::class, 'edit'])->name('edit');
             Route::put('/{tenant}',        [TenantController::class, 'update'])->name('update');
             Route::patch('/{tenant}/toggle-status', [TenantController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{tenant}',     [TenantController::class, 'destroy'])->name('destroy');
         });
     });
 });

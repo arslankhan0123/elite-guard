@@ -47,6 +47,12 @@
                                     <i class="bi bi-{{ $tenant->is_active ? 'pause-circle' : 'play-circle' }}"></i>
                                 </button>
                             </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Delete permanently"
+                                    data-bs-toggle="modal" data-bs-target="#deleteTenantModal"
+                                    data-name="{{ $tenant->name }}" data-db="{{ $tenant->db_name }}"
+                                    data-action="{{ route('master.tenants.destroy', $tenant->id) }}">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </div>
                     </td>
                 </tr>
@@ -60,4 +66,5 @@
         <div class="card-footer">{{ $tenants->links() }}</div>
     @endif
 </div>
+@include('master.tenants.partials.delete-modal')
 @endsection
