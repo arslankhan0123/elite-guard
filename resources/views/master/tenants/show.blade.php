@@ -64,6 +64,12 @@
                         {{ $tenant->is_active ? 'Deactivate' : 'Activate' }}
                     </button>
                 </form>
+                <button type="button" class="btn btn-sm btn-danger ms-auto"
+                        data-bs-toggle="modal" data-bs-target="#deleteTenantModal"
+                        data-name="{{ $tenant->name }}" data-db="{{ $tenant->db_name }}"
+                        data-action="{{ route('master.tenants.destroy', $tenant->id) }}">
+                    <i class="bi bi-trash me-1"></i>Delete
+                </button>
             </div>
         </div>
 
@@ -117,4 +123,5 @@
         </div>
     </div>
 </div>
+@include('master.tenants.partials.delete-modal')
 @endsection
