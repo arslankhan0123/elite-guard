@@ -70,7 +70,7 @@ class AttendanceRepository
 
             $distance = $this->calculateDistance($lat, $long, $site->latitude, $site->longitude);
 
-            if ($distance > 100) { // 100 meters
+            if ($distance > 500) { // 500 meters
                 return [
                     'status' => false,
                     'message' => 'You are too far from the site. Distance: ' . round($distance, 2) . 'm',
@@ -134,7 +134,7 @@ class AttendanceRepository
         if ($site) {
             $distance = $this->calculateDistance($lat, $long, $site->latitude, $site->longitude);
 
-            if ($distance > 100) {
+            if ($distance > 500) { // 500 meters
                 return [
                     'status' => false,
                     'message' => 'You are too far from the site to clock out. Distance: ' . round($distance, 2) . 'm',
