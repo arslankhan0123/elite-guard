@@ -393,29 +393,30 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
     })->name('daily-tours.index');
 
     // ─── Admin Notifications ────────────────────────────────────────
+    // An Admin only sees the notification types he has permission for (missed_clock_in / missed_clock_out)
     Route::get('/notifications', function (\Illuminate\Http\Request $request) {
         $limit = max(1, min((int) $request->query('limit', 50), 100));
-        $notifications = \App\Models\AdminNotification::orderByDesc('created_at')->take($limit)->get();
-        $unreadCount   = \App\Models\AdminNotification::whereNull('read_at')->count();
+        $notifications = \App\Models\AdminNotification::visibleTo($request->user())->orderByDesc('created_at')->take($limit)->get();
+        $unreadCount   = \App\Models\AdminNotification::visibleTo($request->user())->whereNull('read_at')->count();
         return response()->json(['notifications' => $notifications, 'unread_count' => $unreadCount]);
-    });
+    })->name('notifications.list');
 
-    Route::get('/notifications/all', function () {
-        $notifications = \App\Models\AdminNotification::orderByDesc('created_at')->paginate(50);
-        $unreadCount   = \App\Models\AdminNotification::whereNull('read_at')->count();
+    Route::get('/notifications/all', function (\Illuminate\Http\Request $request) {
+        $notifications = \App\Models\AdminNotification::visibleTo($request->user())->orderByDesc('created_at')->paginate(50);
+        $unreadCount   = \App\Models\AdminNotification::visibleTo($request->user())->whereNull('read_at')->count();
         return view('admin.notifications.index', compact('notifications', 'unreadCount'));
     })->name('notifications.all');
 
-    Route::post('/notifications/{id}/read', function ($id) {
-        $n = \App\Models\AdminNotification::findOrFail($id);
+    Route::post('/notifications/{id}/read', function (\Illuminate\Http\Request $request, $id) {
+        $n = \App\Models\AdminNotification::visibleTo($request->user())->findOrFail($id);
         $n->markAsRead();
         return response()->json(['success' => true]);
-    });
+    })->name('notifications.read');
 
-    Route::post('/notifications/read-all', function () {
-        \App\Models\AdminNotification::whereNull('read_at')->update(['read_at' => now()]);
+    Route::post('/notifications/read-all', function (\Illuminate\Http\Request $request) {
+        \App\Models\AdminNotification::visibleTo($request->user())->whereNull('read_at')->update(['read_at' => now()]);
         return response()->json(['success' => true]);
-    });
+    })->name('notifications.readAll');
     // ─── Panic alert TEST (permission: panic-test.list via IsSuperAdmin middleware) ───
     Route::post('/panic-test/send', function (\Illuminate\Http\Request $request) {
         abort_unless($request->user() && $request->user()->hasAdminPermission('panic-test', 'list'), 403);

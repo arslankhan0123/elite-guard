@@ -120,6 +120,7 @@ class FormsApiController extends Controller
 
         $data = $this->formsRepo->storeUserAssessments($request);
 
+        app(\App\Services\FormSubmissionNotifier::class)->notify('form_assessment', 'Assessment');
         return $this->successResponse($data, 'Assessment stored successfully.');
     }
 
@@ -191,6 +192,7 @@ class FormsApiController extends Controller
 
         $data = $this->formsRepo->storeDailyVehicleChecklist($request);
 
+        app(\App\Services\FormSubmissionNotifier::class)->notify('form_vehicle_checklist', 'Daily Vehicle Checklist');
         return $this->successResponse($data, 'Daily Vehicle Checklist stored successfully.');
     }
 
@@ -364,6 +366,7 @@ class FormsApiController extends Controller
 
         $data = $this->formsRepo->storeShiftAdjustmentForm($request);
 
+        app(\App\Services\FormSubmissionNotifier::class)->notify('form_shift_adjustment', 'Shift Adjustment Form');
         return $this->successResponse($data, 'Shift Adjustment Form stored successfully.');
     }
 
@@ -431,6 +434,7 @@ class FormsApiController extends Controller
 
         $data = $this->formsRepo->storeRequestForm($request);
 
+        app(\App\Services\FormSubmissionNotifier::class)->notify('form_request', 'Request Form');
         return $this->successResponse($data, 'Request submitted successfully.');
     }
 

@@ -31,7 +31,7 @@
                             </tr>
                         @endif
                         <tr>
-                            @if(str_starts_with($module, 'employee-'))
+                            @if(str_starts_with($module, 'employee-') || in_array($module, config('admin_permissions.notification_types', []), true))
                                 <td class="fw-semibold" style="padding-left: 2.5rem;">&bull;&nbsp; {{ $moduleLabel }}</td>
                             @else
                                 <td class="fw-semibold">{{ $moduleLabel }}</td>

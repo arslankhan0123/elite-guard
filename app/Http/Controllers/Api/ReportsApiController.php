@@ -95,6 +95,7 @@ class ReportsApiController extends Controller
             ], 401);
         }
         $data = $this->reportsRepo->storeSecurityGuardDisciplinaryForm($request);
+        app(\App\Services\FormSubmissionNotifier::class)->notify('report_disciplinary', 'Security Guard Disciplinary Form');
         return $this->successResponse($data, 'Disciplinary form stored successfully.');
     }
 
@@ -183,6 +184,7 @@ class ReportsApiController extends Controller
 
         // Store the incident report using the repository
         $data = $this->reportsRepo->storeIncidentReportForm($request);
+        app(\App\Services\FormSubmissionNotifier::class)->notify('report_incident', 'Incident Report');
         return $this->successResponse($data, 'Incident report stored successfully.');
     }
 
@@ -268,6 +270,7 @@ class ReportsApiController extends Controller
 
         // Store the general report using the repository
         $data = $this->reportsRepo->storeGeneralReportForm($request);
+        app(\App\Services\FormSubmissionNotifier::class)->notify('report_general', 'General Report');
         return $this->successResponse($data, 'General report stored successfully.');
     }
 
@@ -335,6 +338,7 @@ class ReportsApiController extends Controller
         }
 
         $data = $this->reportsRepo->storeDailyShiftReportForm($request);
+        app(\App\Services\FormSubmissionNotifier::class)->notify('report_daily_shift', 'Daily Shift Report');
         return $this->successResponse($data, 'Daily shift report stored successfully.');
     }
 
@@ -454,6 +458,7 @@ class ReportsApiController extends Controller
 
         $data = $this->reportsRepo->storeFireWatchReport($request);
 
+        app(\App\Services\FormSubmissionNotifier::class)->notify('report_fire_watch', 'Fire Watch Report');
         return $this->successResponse($data, 'Fire Watch Report stored successfully.');
     }
 }
