@@ -127,6 +127,8 @@ class ShiftApiController extends Controller
      *     description="Returns the first active shift for today whose end time has not passed yet.",
      *     tags={"Shift"},
      *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(name="latitude", in="query", required=false, description="Current latitude. With longitude, a 'left site' alert is sent when the user is clocked in and more than 500 m from the site.", @OA\Schema(type="number", format="float")),
+     *     @OA\Parameter(name="longitude", in="query", required=false, description="Current longitude", @OA\Schema(type="number", format="float")),
      *     @OA\Response(
      *         response=200,
      *         description="Successful operation",
@@ -142,12 +144,19 @@ class ShiftApiController extends Controller
      *     )
      * )
      */
-    public function activeShift()
+    public function activeShift(Request $request)
     {
         $shift = $this->shiftRepo->getActiveShift();
 
         if (!$shift) {
             return $this->successResponse(null, 'No active shift found.');
+        }
+
+        // Left-site alert: user is clocked in (not clocked out) and more than 500 m from the site
+        if ($request->filled(['latitude', 'longitude']) && $shift->checked_in && !$shift->checked_out) {
+            app(\App\Services\LeftSiteAlertService::class)->check(
+                Auth::user(), $shift, $shift->attendance, $request->query('latitude'), $request->query('longitude')
+            );
         }
 
         return $this->successResponse($shift, 'Active shift data fetched successfully.');

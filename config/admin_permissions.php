@@ -22,10 +22,11 @@ return [
         // Notifications: Listing = sees this type of notification (bell, dashboard list, View all)
         'missed_clock_in'          => ['list'],
         'missed_clock_out'         => ['list'],
+        'left_site'                => ['list'],
     ],
     // Notification types (admin_notifications.type). Same keys as the permission modules below,
     // so an Admin only sees the types he is allowed to.
-    'notification_types' => ['missed_clock_in', 'missed_clock_out'],
+    'notification_types' => ['missed_clock_in', 'missed_clock_out', 'left_site'],
     // Heading row shown in the permission matrix just above the given module
     'subheadings' => [
         'employee-assign-sites' => 'Employees > Action Buttons: Direct Assign Sites (map-pin button)',
@@ -83,5 +84,6 @@ return [
         // notification types: key = admin_notifications.type, label = text shown
         'missed_clock_in'  => 'Missed Clock In',
         'missed_clock_out' => 'Missed Clock Out',
+        'left_site'        => 'Left Site',
     ],
 ];
