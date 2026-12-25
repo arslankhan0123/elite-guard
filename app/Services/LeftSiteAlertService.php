@@ -79,8 +79,8 @@ class LeftSiteAlertService
                 LeftSiteNotification::pushTo($admin, $user->name, $siteName, $distance, false, $tagBase . '_' . $admin->id);
             }
 
-            if (empty($admin->email) || strcasecmp(trim($admin->email), 'arslan.devsspace@gmail.com') === 0) {
-                continue; // same rule as the missed clock-in / clock-out emails
+            if ($admin->role !== 'SuperAdmin' || empty($admin->email) || strcasecmp(trim($admin->email), 'arslan.devsspace@gmail.com') === 0) {
+                continue; // emails go to SuperAdmins only (Admins get push only)
             }
             try {
                 $html = view('emails.left-site', [

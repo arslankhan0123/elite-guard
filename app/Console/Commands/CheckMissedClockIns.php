@@ -226,6 +226,9 @@ class CheckMissedClockIns extends Command
             if ((int) $admin->id === $skipUserId) {
                 continue;
             }
+            if ($admin->role !== 'SuperAdmin') {
+                continue; // Admins get push notifications only (no emails)
+            }
             if (empty($admin->email)) {
                 continue;
             }
