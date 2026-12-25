@@ -65,10 +65,13 @@ class CheckMissedClockIns extends Command
         $this->logBoth("Now: {$now->toDateTimeString()} ({$tz})");
 
         // All SuperAdmins of this tenant (for admin push + email)
-        $superAdmins = User::where('role', 'SuperAdmin')->get();
+        // SuperAdmins always + Admins who have the "missed_clock_in" notification permission (Permissions tab)
+        $superAdmins = User::whereIn('role', ['SuperAdmin', 'Admin'])->get()
+            ->filter(fn ($u) => $u->hasAdminPermission('missed_clock_in', 'list'))
+            ->values();
         $withToken = $superAdmins->filter(fn ($a) => ! empty($a->fcm_token))->count();
         $withEmail = $superAdmins->filter(fn ($a) => ! empty($a->email))->count();
-        $this->logBoth("SuperAdmins: total={$superAdmins->count()}, with_token={$withToken}, with_email={$withEmail}");
+        $this->logBoth("Recipients (SuperAdmins + permitted Admins): total={$superAdmins->count()}, with_token={$withToken}, with_email={$withEmail}");
 
         // Shifts from yesterday onwards (overnight + upcoming), BOTH types, assigned only
         $shifts = Shift::with(['schedule.user', 'site', 'weeklyRunSheet', 'attendances'])

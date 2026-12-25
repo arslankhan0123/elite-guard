@@ -49,6 +49,21 @@ class IsSuperAdmin
             return $employeeAction;
         }
 
+        // Notifications (bell / dashboard list / View all): allowed when the admin may see at least one
+        // notification type; the routes themselves only return the types he is allowed to see
+        if (str_starts_with($routeName, 'notifications.')) {
+            $types = config('admin_permissions.notification_types', []);
+            $user  = auth()->user();
+
+            foreach ($types as $type) {
+                if ($user && $user->hasAdminPermission($type, 'list')) {
+                    return [$type, 'list'];
+                }
+            }
+
+            return [$types[0] ?? null, 'list'];
+        }
+
         $module = match (true) {
             $routeName === 'dashboard' => 'dashboard',
             str_starts_with($routeName, 'sites.tours.') => 'site-tours',

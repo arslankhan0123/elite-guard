@@ -19,13 +19,20 @@ return [
         'employee-shifts-next'     => ['list'],
         'employee-offer-letter'    => ['list', 'update'],                    // Update = Save Offer Details
         'employee-pay-slip'        => ['list', 'update'],                    // Update = Upload Pay Slip
+        // Notifications: Listing = sees this type of notification (bell, dashboard list, View all)
+        'missed_clock_in'          => ['list'],
+        'missed_clock_out'         => ['list'],
     ],
+    // Notification types (admin_notifications.type). Same keys as the permission modules below,
+    // so an Admin only sees the types he is allowed to.
+    'notification_types' => ['missed_clock_in', 'missed_clock_out'],
     // Heading row shown in the permission matrix just above the given module
     'subheadings' => [
         'employee-assign-sites' => 'Employees > Action Buttons: Direct Assign Sites (map-pin button)',
         'employee-shifts'       => 'Employees > Action Buttons: Assign Shifts / Schedules (map button & popup)',
         'employee-offer-letter' => 'Employees > Action Buttons: Offer Letter (mail button)',
         'employee-pay-slip'     => 'Employees > Action Buttons: Pay Slip (file button)',
+        'missed_clock_in'       => 'Notifications (bell, dashboard & View all): which notifications this admin can see',
     ],
     'modules' => [
         'dashboard' => 'Dashboard',
@@ -73,5 +80,8 @@ return [
         'uniform-assignments' => 'Inventory: Uniform Assignments',
         'trash'      => 'Trash (Deleted Records: view / restore / delete permanently)',
         'panic-test' => 'Test Panic Button (Header: send test panic alert to all guards/users)',
+        // notification types: key = admin_notifications.type, label = text shown
+        'missed_clock_in'  => 'Missed Clock In',
+        'missed_clock_out' => 'Missed Clock Out',
     ],
 ];
