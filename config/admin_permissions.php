@@ -23,6 +23,7 @@ return [
         'missed_clock_in'          => ['list'],
         'missed_clock_out'         => ['list'],
         'left_site'                => ['list'],
+        'missed_checkpoints'       => ['list'],
         'form_assessment' => ['list'],
         'form_vehicle_checklist' => ['list'],
         'form_shift_adjustment' => ['list'],
@@ -35,7 +36,7 @@ return [
     ],
     // Notification types (admin_notifications.type). Same keys as the permission modules below,
     // so an Admin only sees the types he is allowed to.
-    'notification_types' => ['missed_clock_in', 'missed_clock_out', 'left_site', 'form_assessment', 'form_vehicle_checklist', 'form_shift_adjustment', 'form_request', 'report_disciplinary', 'report_incident', 'report_general', 'report_daily_shift', 'report_fire_watch'],
+    'notification_types' => ['missed_clock_in', 'missed_clock_out', 'left_site', 'missed_checkpoints', 'form_assessment', 'form_vehicle_checklist', 'form_shift_adjustment', 'form_request', 'report_disciplinary', 'report_incident', 'report_general', 'report_daily_shift', 'report_fire_watch'],
     // Heading row shown in the permission matrix just above the given module
     'subheadings' => [
         'employee-assign-sites' => 'Employees > Action Buttons: Direct Assign Sites (map-pin button)',
@@ -94,6 +95,7 @@ return [
         'missed_clock_in'  => 'Missed Clock In',
         'missed_clock_out' => 'Missed Clock Out',
         'left_site'        => 'Left Site',
+        'missed_checkpoints' => 'Missed Checkpoints',
         'form_assessment' => 'Assessment Submitted',
         'form_vehicle_checklist' => 'Daily Vehicle Checklist Submitted',
         'form_shift_adjustment' => 'Shift Adjustment Form Submitted',

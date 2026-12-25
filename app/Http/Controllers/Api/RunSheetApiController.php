@@ -264,6 +264,9 @@ class RunSheetApiController extends Controller
 
         $result = $this->runSheetRepo->storeScan($scanData);
 
+        // a scan came in: report earlier run sheets whose time is over with checkpoints still not scanned
+        app(\App\Services\MissedCheckpointsService::class)->checkAfterScan('run_sheet', (int) $runsheet->id);
+
         return $this->successResponse($result['runsheet'], 'Scan recorded successfully.');
     }
 

@@ -153,6 +153,10 @@ class SiteTourItemApiController extends Controller
         }
 
         $response = $this->siteTourItemRepo->storeScan($request, $user);
+
+        // a scan came in: report earlier rounds of this tour whose time is over with checkpoints still not scanned
+        app(\App\Services\MissedCheckpointsService::class)->checkAfterScan('site_tour', (int) $request->input('site_tour_item_id'));
+
         return $this->successResponse($response, $response['message']);
     }
 
