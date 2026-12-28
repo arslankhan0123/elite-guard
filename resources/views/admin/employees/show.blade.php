@@ -711,7 +711,7 @@
             </div>
         </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('assets/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <script>
         function handleProfilePicClick() {
             let hasPhoto = {{ $profilePicture ? 'true' : 'false' }};

@@ -564,9 +564,9 @@
 @endsection
 
 @section('scripts')
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<link href="{{ asset('assets/select2/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ asset('assets/select2/select2-bootstrap-5-theme.min.css') }}" rel="stylesheet" />
+<script src="{{ asset('assets/select2/select2.min.js') }}"></script>
 <style>
     /* Hide the default chips for all multiple selects since we want custom summary text */
     .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {

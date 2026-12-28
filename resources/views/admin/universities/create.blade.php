@@ -10,8 +10,8 @@
 @endsection
 
 @section('scripts')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<link rel="stylesheet" href="{{ asset('assets/flatpickr/flatpickr.min.css') }}">
+<script src="{{ asset('assets/flatpickr/flatpickr.min.js') }}"></script>
 <script>
     $(document).ready(function() {
         $('.select2-multiple').select2({
