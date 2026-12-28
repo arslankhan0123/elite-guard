@@ -7,9 +7,9 @@
 </head>
 <body style="margin:0;padding:0;background:#f4f6f8;font-family:'Segoe UI',Arial,sans-serif;color:#182236;">
 @php
-    // days left => colour
+    // days left => colour (negative = already expired)
     $color = function ($d) {
-        return $d <= 1 ? '#dc2626' : ($d <= 3 ? '#ea580c' : ($d <= 5 ? '#d97706' : '#2563eb'));
+        return $d < 0 ? '#991b1b' : ($d <= 1 ? '#dc2626' : ($d <= 3 ? '#ea580c' : ($d <= 5 ? '#d97706' : '#2563eb')));
     };
     $th = 'background:#ede9fe;color:#312e81;padding:7px 6px;border:1px solid #ddd6fe;font-size:10px;text-transform:uppercase;';
 @endphp
@@ -51,21 +51,25 @@
           <div style="background:#312e81;color:#fff;font-size:12px;font-weight:bold;padding:6px 10px;border-radius:4px;">Report Scope &amp; Summary</div>
           <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
             <tr>
-              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:25%;">
+              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:20%;">
                 <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Report Date</div>
                 <div style="font-weight:bold;font-size:13px;">{{ $reportDate }}</div>
               </td>
-              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:25%;">
-                <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Documents Expiring</div>
-                <div style="font-weight:bold;font-size:13px;">{{ count($rows) }}</div>
+              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:20%;">
+                <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Already Expired</div>
+                <div style="font-weight:bold;font-size:13px;color:{{ $expiredCount ? '#991b1b' : '#182236' }};">{{ $expiredCount }}</div>
               </td>
-              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:25%;">
+              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:20%;">
+                <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Expiring Soon</div>
+                <div style="font-weight:bold;font-size:13px;">{{ $expiringCount }}</div>
+              </td>
+              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:20%;">
                 <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Employees</div>
                 <div style="font-weight:bold;font-size:13px;">{{ $employeeCount }}</div>
               </td>
-              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:25%;">
+              <td style="padding:8px 10px;border:1px solid #e5e7eb;width:20%;">
                 <div style="color:#7b8494;font-size:10px;text-transform:uppercase;">Checked For</div>
-                <div style="font-weight:bold;font-size:13px;">Today to next 7 days</div>
+                <div style="font-weight:bold;font-size:12px;">Last {{ $daysAfter }} to next {{ $daysBefore }} days</div>
               </td>
             </tr>
           </table>
@@ -76,7 +80,16 @@
       <tr>
         <td style="padding:14px 22px 0;">
           <p style="margin:0 0 10px;font-size:13px;color:#374151;line-height:1.5;">
+            @if($expiredCount && $expiringCount)
+            <strong style="color:#991b1b;">{{ $expiredCount }} {{ $expiredCount === 1 ? 'document has' : 'documents have' }} already expired</strong> and {{ $expiringCount }} {{ $expiringCount === 1 ? 'is' : 'are' }} about to expire. Please take action.
+            @elseif($expiredCount)
+            <strong style="color:#991b1b;">{{ $expiredCount }} {{ $expiredCount === 1 ? 'document has' : 'documents have' }} already expired.</strong> Please take action.
+            @else
             The following employee documents are about to expire. Please take action in time.
+            @endif
+            @if($expiredCount)
+            <br>Expired documents stay in this daily email for {{ $daysAfter }} days, or until the expiry date is updated.
+            @endif
           </p>
           <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:12px;">
             <thead>
@@ -86,7 +99,7 @@
                 <th align="left" style="{{ $th }}">Document</th>
                 <th align="left" style="{{ $th }}">Number</th>
                 <th align="left" style="{{ $th }}">Expiry Date</th>
-                <th align="center" style="{{ $th }}">Expires In</th>
+                <th align="center" style="{{ $th }}">Expiry Status</th>
                 <th align="center" style="{{ $th }}">Status</th>
               </tr>
             </thead>
@@ -104,7 +117,7 @@
                 <td style="padding:7px 6px;border:1px solid #e5e7eb;background:{{ $bg }};font-weight:bold;color:{{ $c }};">{{ $r['expiry'] }}</td>
                 <td align="center" style="padding:7px 6px;border:1px solid #e5e7eb;background:{{ $bg }};">
                   <span style="color:#fff;background:{{ $c }};padding:2px 8px;border-radius:4px;font-weight:bold;font-size:10px;white-space:nowrap;">
-                    {{ $r['days'] === 0 ? 'Today' : ($r['days'] === 1 ? '1 day' : $r['days'] . ' days') }}
+                    {{ $r['days'] < 0 ? 'Expired ' . abs($r['days']) . ($r['days'] === -1 ? ' day' : ' days') . ' ago' : ($r['days'] === 0 ? 'Expires today' : $r['days'] . ($r['days'] === 1 ? ' day' : ' days') . ' left') }}
                   </span>
                 </td>
                 <td align="center" style="padding:7px 6px;border:1px solid #e5e7eb;background:{{ $bg }};">
