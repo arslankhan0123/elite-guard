@@ -3,10 +3,149 @@
 namespace App\Repositories;
 
 use App\Models\Availability;
+use App\Models\User;
+use App\Models\WeeklyAvailability;
+use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AvailabilityRepository
 {
+    /* ---------------------------------------------------------------------
+     | Weekly availability: one record per employee, the same every week
+     * ------------------------------------------------------------------- */
+
+    /** Shifts offered in the weekly form: the defaults plus every shift already used by the employees. */
+    public function shiftOptions(): array
+    {
+        $options = collect(Availability::DEFAULT_SHIFTS)
+            ->merge(Availability::query()->distinct()->pluck('shift'))
+            ->merge(WeeklyAvailability::pluck('shifts')->flatten())
+            ->map(fn ($shift) => trim((string) $shift))
+            ->filter()
+            ->unique()
+            ->groupBy(fn ($shift) => Availability::period($shift));
+
+        return [
+            'day'   => $options->get('day', collect())->values()->all(),
+            'night' => $options->get('night', collect())->values()->all(),
+        ];
+    }
+
+    /** Every active employee with his weekly availability (submitted or not). */
+    public function allForAdmin(): Collection
+    {
+        $records = WeeklyAvailability::get()->keyBy('user_id');
+
+        return User::whereHas('employee')
+            ->where('status', true)
+            ->with('candidate:id,user_id,designation')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($user) use ($records) {
+                $record = $records->get($user->id);
+                $slots  = [];
+
+                foreach ($record?->shifts ?? [] as $day => $shifts) {
+                    foreach ($shifts as $shift) {
+                        $slots[$day][Availability::period($shift)][] = $shift;
+                    }
+                }
+
+                return (object) [
+                    'id'          => $user->id,
+                    'name'        => $user->name,
+                    'role'        => trim((string) $user->candidate?->designation) ?: 'Guard',
+                    'status'      => $record?->status,
+                    'user_notes'  => $record?->user_notes,
+                    'admin_notes' => $record?->admin_notes,
+                    'shifts'      => $record?->shifts ?? [],
+                    'slots'       => $slots,
+                ];
+            });
+    }
+
+    /** Weekly availability of one employee for the API, or null when nothing was submitted. */
+    public function getWeekly(int $userId): ?array
+    {
+        $record = WeeklyAvailability::where('user_id', $userId)->first();
+
+        if (! $record) {
+            return null;
+        }
+
+        $shifts = [];
+        foreach ($this->cleanShifts($record->shifts ?? []) as $day => $names) {
+            foreach ($names as $name) {
+                $shifts[] = ['day' => $day, 'shift' => $name, 'period' => Availability::period($name)];
+            }
+        }
+
+        return [
+            'status'      => $record->status,
+            'user_notes'  => $record->user_notes,
+            'admin_notes' => $record->admin_notes,
+            'shifts'      => $shifts,
+            'updated_at'  => $record->updated_at?->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * Create the weekly availability. Returns false when this employee already has one.
+     *
+     * @param array $shifts ['monday' => ['9AM to 9PM Morning', ...], ...]
+     */
+    public function createWeekly(int $userId, array $shifts, array $attributes): bool
+    {
+        if (WeeklyAvailability::where('user_id', $userId)->exists()) {
+            return false;
+        }
+
+        try {
+            WeeklyAvailability::create($attributes + ['user_id' => $userId, 'shifts' => $this->cleanShifts($shifts)]);
+        } catch (UniqueConstraintViolationException $e) {
+            return false; // submitted twice at the same moment
+        }
+
+        return true;
+    }
+
+    /** Update the weekly availability. Returns false when there is nothing to update. */
+    public function updateWeekly(int $userId, array $shifts, array $attributes): bool
+    {
+        $record = WeeklyAvailability::where('user_id', $userId)->first();
+
+        return $record ? $record->update($attributes + ['shifts' => $this->cleanShifts($shifts)]) : false;
+    }
+
+    /** Delete the weekly availability; afterwards a new one can be submitted. */
+    public function deleteWeekly(int $userId): bool
+    {
+        return WeeklyAvailability::where('user_id', $userId)->delete() > 0;
+    }
+
+    /** All seven days in order, each with a list of unique shift names. */
+    private function cleanShifts(array $shifts): array
+    {
+        $clean = [];
+        foreach (array_keys(WeeklyAvailability::DAYS) as $day) {
+            $clean[$day] = collect($shifts[$day] ?? [])
+                ->map(fn ($shift) => trim((string) $shift))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return $clean;
+    }
+
+    /* ---------------------------------------------------------------------
+     | Single-day API (used by the current mobile app version)
+     * ------------------------------------------------------------------- */
+
     /**
      * Get all availabilities for the authenticated user (API).
      */
@@ -23,37 +162,15 @@ class AvailabilityRepository
             'message' => 'Availabilities retrieved successfully',
             'availabilities' => $availabilities,
         ];
+    }
 
-        // $query = Availability::where('user_id', $user->id);
-
-        // if ($status) {
-        //     $query->where('status', $status);
-        // }
-
-        // $availabilities = $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-        //     ->orderBy('date', 'desc')
-        //     ->get();
-
-        // $pendingCount = Availability::where('user_id', $user->id)
-        //     ->where('status', 'pending')
-        //     ->count();
-
-        // $approvedCount = Availability::where('user_id', $user->id)
-        //     ->where('status', 'approved')
-        //     ->count();
-
-        // $rejectedCount = Availability::where('user_id', $user->id)
-        //     ->where('status', 'rejected')
-        //     ->count();
-
-        // return [
-        //     'status' => true,
-        //     'message' => 'Availabilities retrieved successfully',
-        //     'availabilities' => $availabilities,
-        //     'pending_count' => $pendingCount,
-        //     'approved_count' => $approvedCount,
-        //     'rejected_count' => $rejectedCount,
-        // ];
+    private function dayExists(int $userId, $date, $shift, $exceptId = null): bool
+    {
+        return Availability::where('user_id', $userId)
+            ->whereDate('date', Carbon::parse($date)->toDateString())
+            ->where('shift', trim((string) $shift))
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->exists();
     }
 
     /**
@@ -63,13 +180,30 @@ class AvailabilityRepository
     {
         $user = Auth::user();
 
-        $availability = Availability::create([
-            'user_id' => $user->id,
-            'date' => $data['date'],
-            'shift' => $data['shift'],
-            'user_notes' => $data['user_notes'] ?? null,
-            'status' => 'approved'
-        ]);
+        if ($this->dayExists($user->id, $data['date'], $data['shift'])) {
+            return [
+                'status' => false,
+                'message' => 'You have already submitted this shift for this date.',
+                'code' => 422
+            ];
+        }
+
+        $availability = DB::transaction(function () use ($user, $data) {
+            // the admin page shows the weekly availability, so add this weekday + shift to it
+            $weekly = WeeklyAvailability::firstOrNew(['user_id' => $user->id], ['status' => 'approved']);
+            $shifts = $weekly->shifts ?? [];
+            $shifts[strtolower(Carbon::parse($data['date'])->englishDayOfWeek)][] = $data['shift'];
+            $weekly->shifts = $this->cleanShifts($shifts);
+            $weekly->save();
+
+            return Availability::create([
+                'user_id' => $user->id,
+                'date' => $data['date'],
+                'shift' => trim($data['shift']),
+                'user_notes' => $data['user_notes'] ?? null,
+                'status' => 'approved'
+            ]);
+        });
 
         return [
             'status' => true,
@@ -104,9 +238,20 @@ class AvailabilityRepository
             ];
         }
 
+        $date  = $data['date'] ?? $availability->date;
+        $shift = $data['shift'] ?? $availability->shift;
+
+        if ($this->dayExists($user->id, $date, $shift, $availability->id)) {
+            return [
+                'status' => false,
+                'message' => 'You have already submitted this shift for this date.',
+                'code' => 422
+            ];
+        }
+
         $availability->update([
-            'date' => $data['date'] ?? $availability->date,
-            'shift' => $data['shift'] ?? $availability->shift,
+            'date' => $date,
+            'shift' => trim($shift),
             'user_notes' => $data['user_notes'] ?? $availability->user_notes,
         ]);
 
@@ -149,38 +294,5 @@ class AvailabilityRepository
             'status' => true,
             'message' => 'Availability deleted successfully'
         ];
-    }
-
-    /**
-     * Get all availabilities for Admin with optional filtering.
-     */
-    public function getAllForAdmin($filters = [])
-    {
-        $query = Availability::with('user')->orderByDesc('date');
-
-        if (isset($filters['status']) && $filters['status'] !== 'all') {
-            $query->where('status', $filters['status']);
-        }
-
-        if (isset($filters['user_id'])) {
-            $query->where('user_id', $filters['user_id']);
-        }
-
-        return $query->get();
-    }
-
-    /**
-     * Update status and admin notes (Admin).
-     */
-    public function processAvailability($id, array $data)
-    {
-        $availability = Availability::findOrFail($id);
-
-        $availability->update([
-            'status' => $data['status'] ?? $availability->status,
-            'admin_notes' => $data['admin_notes'] ?? $availability->admin_notes,
-        ]);
-
-        return $availability;
     }
 }

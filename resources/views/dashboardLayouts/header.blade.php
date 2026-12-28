@@ -353,7 +353,7 @@
                                 <a href="{{route('availabilities.index')}}" class="dropdown-item" data-key="t-widgets">
                                     <i class="icon nav-icon" data-feather="calendar" style="width:16px; height:16px;"></i>
                                     Availability
-                                    @php $pendingAvailCount = \App\Models\Availability::where('status', 'pending')->count(); @endphp
+                                    @php $pendingAvailCount = \App\Models\WeeklyAvailability::pendingCount(); @endphp
                                     @if($pendingAvailCount > 0)
                                     <span class="badge bg-warning text-dark rounded-pill ms-1" style="font-size:.65rem;">{{ $pendingAvailCount }}</span>
                                     @endif

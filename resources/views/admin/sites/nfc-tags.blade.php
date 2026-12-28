@@ -429,7 +429,7 @@
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="{{ asset('assets/sortablejs/Sortable.min.js') }}"></script>
 <script>
     const CAN_REORDER = @json($canReorder);
     const SITE_ID = {{ $site->id }};
