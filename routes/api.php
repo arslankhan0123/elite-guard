@@ -209,6 +209,10 @@ Route::middleware('auth:api')->group(function () {
 
     Route::group(['prefix' => '/availabilities'], function () {
         Route::get('/', [AvailabilityApiController::class, 'index']);
+        Route::get('/week', [AvailabilityApiController::class, 'week']);
+        Route::post('/week/store', [AvailabilityApiController::class, 'storeWeek']);
+        Route::post('/week/update', [AvailabilityApiController::class, 'updateWeek']);
+        Route::post('/week/delete', [AvailabilityApiController::class, 'destroyWeek']);
         Route::post('/store', [AvailabilityApiController::class, 'store']);
         Route::post('/update/{id}', [AvailabilityApiController::class, 'update']);
         Route::get('/delete/{id}', [AvailabilityApiController::class, 'destroy']);

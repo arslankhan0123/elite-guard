@@ -57,13 +57,13 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         $nfcCount = \App\Models\NfcTag::count();
         $employeeCount = \App\Models\Employee::count();
         $pendingOpenShiftClaimsCount = \App\Models\OpenShiftClaim::where('status', 'pending')->count();
-        $pendingAvailCount = \App\Models\Availability::where('status', 'pending')->count();
+        $pendingAvailCount = \App\Models\WeeklyAvailability::pendingCount();
         $todayAttendanceCount = \App\Models\ShiftAttendance::whereDate('clock_in_at', \Carbon\Carbon::today())->count();
 
         // System Health extra counts
         $dispatchCount = \App\Models\Dispatch::count();
         $openShiftCount = \App\Models\OpenShift::count();
-        $availabilityCount = \App\Models\Availability::count();
+        $availabilityCount = rescue(fn () => \App\Models\WeeklyAvailability::count(), 0, false);
         $runsheetCount = \App\Models\WeeklyRunSheet::count();
         $policyCount = \App\Models\Policy::count();
         $orientationCount = \App\Models\Orientation::count();
@@ -1098,8 +1098,11 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
 
     Route::group(['prefix' => '/availabilities'], function () {
         Route::get('/', [AvailabilityController::class, 'index'])->name('availabilities.index');
-        Route::put('/{id}', [AvailabilityController::class, 'update'])->name('availabilities.update');
-        Route::delete('/{id}', [AvailabilityController::class, 'destroy'])->name('availabilities.destroy');
+        Route::get('/export', [AvailabilityController::class, 'export'])->name('availabilities.export');
+        Route::post('/week', [AvailabilityController::class, 'store'])->name('availabilities.store');
+        Route::put('/week', [AvailabilityController::class, 'update'])->name('availabilities.update');
+        Route::delete('/week', [AvailabilityController::class, 'destroy'])->name('availabilities.destroy');
+        Route::post('/remind', [AvailabilityController::class, 'remind'])->name('availabilities.update.remind');
     });
 
     Route::group(['prefix' => '/time-clocks'], function () {

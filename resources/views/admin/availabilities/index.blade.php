@@ -1,7 +1,7 @@
 @extends('dashboardLayouts.main')
-@section('title', 'Employee Availability')
+@section('title', 'Guard Availability')
 
-@section('breadcrumbTitle', 'Employee Availability')
+@section('breadcrumbTitle', 'Guard Availability')
 
 @section('breadcrumbs')
     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
@@ -9,190 +9,380 @@
 @endsection
 
 @section('content')
-<div class="row g-4">
+@php
+    $authUser  = auth()->user();
+    $canCreate = $authUser->hasAdminPermission('availabilities', 'create');
+    $canUpdate = $authUser->hasAdminPermission('availabilities', 'update');
+    $canDelete = $authUser->hasAdminPermission('availabilities', 'delete');
+    $statusLabels = ['approved' => 'Approved', 'pending' => 'Pending', 'rejected' => 'Rejected', '' => 'Missing'];
+    // data for the add / edit popup
+    $guardData = $guards->mapWithKeys(fn ($g) => [$g->id => [
+        'name' => $g->name, 'role' => $g->role, 'status' => $g->status, 'shifts' => (object) $g->shifts,
+        'user_notes' => $g->user_notes, 'admin_notes' => $g->admin_notes,
+    ]]);
+@endphp
 
-    {{-- Header --}}
-    <div class="col-12">
-        <div class="card border-0 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
-            <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-                <div>
-                    <h4 class="fw-bold text-white mb-1">
-                        <i data-feather="calendar" class="me-2" style="width:22px;"></i> Employee Availability
-                    </h4>
-                    <p class="text-white mb-0" style="opacity:.75;">Review when your team is available to work</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <span class="badge bg-warning rounded-pill px-3 py-2 fw-bold">
-                        {{ $pendingCount }} Pending Submissions
-                    </span>
-                </div>
-            </div>
+<style>
+    .ga { --ga-line: #dfe6ef; --ga-soft: #edf2f9; --ga-ink: #1f2d4d; --ga-mute: #64748b; color: var(--ga-ink); }
+    .ga-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .ga-head h2 { font-size: 1.35rem; font-weight: 700; margin: 0; color: #1e3a6e; }
+    .ga-head p { margin: 0; color: var(--ga-mute); font-size: .88rem; }
+    .ga-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ga-tools form { margin: 0; }
+    .ga-btn { background: #fff; border: 1px solid var(--ga-line); border-radius: 8px; padding: 7px 14px; font-size: .84rem; font-weight: 600; color: var(--ga-ink); line-height: 1.3; }
+    .ga-btn:hover, .ga-btn:focus-visible { background: var(--ga-soft); color: var(--ga-ink); }
+    .ga-btn.primary { background: #1d5fae; border-color: #1d5fae; color: #fff; }
+    .ga-btn.primary:hover { background: #174d8f; }
+
+    .ga-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .ga-card { background: #fff; border: 1px solid var(--ga-line); border-radius: 12px; padding: 12px 14px; font-size: .78rem; color: var(--ga-mute); }
+    .ga-card strong { display: block; font-size: 1.45rem; line-height: 1.25; color: var(--ga-ink); font-variant-numeric: tabular-nums; }
+    .ga-card.warn { background: #fffaeb; border-color: #f3d98b; }
+    .ga-card.bad { background: #fff5f5; border-color: #f3b9b9; }
+
+    .ga-panel { background: #fff; border: 1px solid var(--ga-line); border-radius: 12px; overflow: hidden; }
+    .ga-filters { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 14px; font-size: .82rem; }
+    .ga-filters select, .ga-filters input { border: 1px solid var(--ga-line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; color: var(--ga-ink); background: #fff; }
+    .ga-key { display: inline-flex; align-items: center; gap: 6px; color: var(--ga-mute); }
+    .ga-key i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid; }
+
+    .ga-scroll { overflow-x: auto; }
+    .ga-table { width: 100%; min-width: 1120px; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+    .ga-table th { background: var(--ga-soft); font-weight: 600; text-align: center; padding: 7px 4px; border-bottom: 1px solid var(--ga-line); white-space: nowrap; }
+    .ga-table td { text-align: center; padding: 4px 3px; border-bottom: 1px solid #eef2f7; }
+    .ga-table .day-start { border-left: 1px solid var(--ga-line); }
+    .ga-table .night { background-color: #f7f9fc; }
+    .ga-table th.night { background-color: var(--ga-soft); }
+    .ga-table .who { position: sticky; left: 0; z-index: 2; background: #fff; text-align: left; padding: 6px 12px; min-width: 190px; }
+    .ga-table th.who, .ga-table tfoot .who { background: var(--ga-soft); }
+    .ga-table tbody tr:hover td, .ga-table tbody tr:hover .who { background-color: #f3f7fd; }
+    .ga-who { display: flex; align-items: center; gap: 10px; }
+    .ga-who b { display: block; font-weight: 600; line-height: 1.25; }
+    .ga-who small { color: var(--ga-mute); }
+    .ga-av { flex: 0 0 30px; height: 30px; border-radius: 50%; background: #2b5797; color: #fff; font-size: .68rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .ga-yes, .ga-no { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; border-radius: 6px; font-weight: 600; white-space: nowrap; }
+    .ga-yes { background: #c9ebd6; border: 1px solid #8ccba5; color: #14532d; }
+    .ga-no { background: #fbeaea; border: 1px solid #fbeaea; color: #8a5a5a; font-weight: 500; }
+    .ga-rejected .ga-yes { background: #eef0f3; border-color: #d5dae1; color: #64748b; text-decoration: line-through; }
+    .ga-dash { color: #94a3b8; }
+    .ga-pill { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: .75rem; font-weight: 700; }
+    .ga-pill.approved { background: #e2f5e9; color: #166534; }
+    .ga-pill.pending { background: #fef3cd; color: #8a5a00; }
+    .ga-pill.rejected { background: #e9ecf1; color: #475569; }
+    .ga-pill.missing { background: #fde4e4; color: #b42318; }
+    .ga-table tfoot td, .ga-table tfoot th { background: var(--ga-soft); font-weight: 700; padding: 9px 4px; border-bottom: 0; font-variant-numeric: tabular-nums; }
+    .ga-table tfoot td.night:not(.low) { background-color: var(--ga-soft); }
+    .ga-table tfoot td.low { background: #fde7b0; }
+    .ga-act { display: inline-flex; gap: 4px; }
+    .ga-act form { margin: 0; }
+    .ga-act button { border: 1px solid var(--ga-line); background: #fff; border-radius: 6px; padding: 4px 9px; font-size: .76rem; font-weight: 600; color: #1d5fae; }
+    .ga-act button.del { color: #b42318; }
+    .ga-act button:hover { background: var(--ga-soft); }
+    .ga-table.only-day .night, .ga-table.only-night .day { display: none; }
+    .ga-table.only-night .night { border-left: 1px solid var(--ga-line); }
+
+    .ga-form-day { display: grid; grid-template-columns: 96px 1fr 1fr; gap: 6px 14px; align-items: start; padding: 9px 0; border-bottom: 1px solid #eef2f7; }
+    .ga-form-day.head { font-size: .78rem; font-weight: 700; color: #64748b; padding-top: 0; }
+    .ga-form-day > b { font-size: .86rem; padding-top: 5px; }
+    .ga-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ga-chips label { margin: 0; cursor: pointer; }
+    .ga-chips input { position: absolute; opacity: 0; }
+    .ga-chips span { display: inline-block; border: 1px solid #d5dce6; border-radius: 8px; padding: 5px 10px; font-size: .78rem; font-weight: 600; color: #475569; background: #fff; }
+    .ga-chips input:checked + span { background: #c9ebd6; border-color: #8ccba5; color: #14532d; }
+    .ga-chips input:checked + span::before { content: '✓ '; }
+    .ga-chips input:focus-visible + span { outline: 2px solid #1d5fae; outline-offset: 2px; }
+
+    @media (max-width: 991.98px) { .ga-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 575.98px) {
+        .ga-form-day { grid-template-columns: 1fr; }
+        .ga-form-day.head { display: none; }
+        .ga-table .who { min-width: 150px; }
+        .ga-av { display: none; }
+    }
+    @media print {
+        @page { size: landscape; margin: 8mm; }
+        body * { visibility: hidden; }
+        .ga, .ga * { visibility: visible; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .ga { position: absolute; left: 0; top: 0; width: 100%; }
+        .ga-tools, .ga-filters, .ga .col-act { display: none !important; }
+        .ga-scroll { overflow: visible; }
+        .ga-table { min-width: 0; font-size: 8pt; }
+        .ga-table .who { position: static; min-width: 0; }
+    }
+</style>
+
+<div class="ga">
+    <div class="ga-head">
+        <div>
+            <h2>Guard availability</h2>
+            <p>Monday to Sunday · the same every week until it is updated</p>
+        </div>
+        <div class="ga-tools">
+            <button type="button" class="ga-btn" onclick="window.print()">Print</button>
+            <a class="ga-btn" href="{{ route('availabilities.export') }}">Export</a>
+
+            @if($canUpdate && $stats['missing'] > 0)
+                <form action="{{ route('availabilities.update.remind') }}" method="POST"
+                      onsubmit="return confirm('Send an app notification to {{ $stats['missing'] }} guard(s) who have not submitted their availability?')">
+                    @csrf
+                    <button type="submit" class="ga-btn">Remind {{ $stats['missing'] }} {{ Str::plural('guard', $stats['missing']) }}</button>
+                </form>
+            @endif
+            @if($canUpdate && $stats['pending'] > 0)
+                <button type="button" class="ga-btn primary" id="gaReview">Review {{ $stats['pending'] }} pending</button>
+            @endif
         </div>
     </div>
 
-    {{-- Filters --}}
-    <div class="col-12">
-        <div class="card border-0 rounded-4 shadow-sm">
-            <div class="card-body p-3 d-flex gap-2 flex-wrap">
-                @foreach(['all' => 'All Submissions', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $val => $label)
-                    <a href="{{ route('availabilities.index', ['status' => $val]) }}"
-                       class="btn rounded-pill px-4 fw-semibold {{ $statusFilter === $val ? 'btn-primary' : 'btn-outline-secondary' }}">
-                        {{ $label }}
-                    </a>
+    <div class="ga-cards">
+        <div class="ga-card">Submitted <strong>{{ $stats['submitted'] }} / {{ $stats['total'] }}</strong> guards</div>
+        <div class="ga-card">Approved <strong>{{ $stats['approved'] }}</strong> ready to schedule</div>
+        <div class="ga-card {{ $stats['pending'] ? 'warn' : '' }}">Pending approval <strong>{{ $stats['pending'] }}</strong> need your review</div>
+        <div class="ga-card {{ $stats['missing'] ? 'bad' : '' }}">Not submitted <strong>{{ $stats['missing'] }}</strong> no availability yet</div>
+        <div class="ga-card {{ $stats['low'] ? 'warn' : '' }}">Low cover <strong>{{ $stats['low'] }}</strong> shifts with under {{ $minGuards }} guards</div>
+    </div>
+
+    <div class="ga-panel">
+        <div class="ga-filters">
+            <input type="search" id="gaSearch" placeholder="Search guard..." aria-label="Search guard">
+            <select id="gaRole" aria-label="Role">
+                <option value="">Role: All roles</option>
+                @foreach($roles as $role)
+                    <option value="{{ $role }}">{{ $role }}</option>
                 @endforeach
-            </div>
+            </select>
+            <select id="gaStatus" aria-label="Status">
+                <option value="">Status: All</option>
+                @foreach($statusLabels as $value => $label)
+                    <option value="{{ $value ?: 'missing' }}">{{ $label }}</option>
+                @endforeach
+            </select>
+            <select id="gaShift" aria-label="Shift">
+                <option value="">Shift: Day and night</option>
+                <option value="only-day">Day only</option>
+                <option value="only-night">Night only</option>
+            </select>
+            <span class="ga-key"><i style="background:#c9ebd6;border-color:#8ccba5"></i> Available</span>
+            <span class="ga-key"><i style="background:#fbeaea;border-color:#f0c9c9"></i> Not available</span>
+            <span class="ga-key">– Not submitted</span>
         </div>
-    </div>
 
-    {{-- Table --}}
-    <div class="col-12">
-        <div class="card border-0 rounded-4 shadow-sm">
-            <div class="card-body p-4">
-                @if($availabilities->isEmpty())
-                    <div class="text-center py-5">
-                        <div style="font-size:4rem;">📅</div>
-                        <h5 class="fw-bold text-muted mt-3">No availability records found</h5>
-                        <p class="text-muted">Change the filters or wait for employees to submit their availability.</p>
-                    </div>
-                @else
-                    <div class="table-responsive">
-                        <table id="custom-table" class="table table-hover align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Employee</th>
-                                    <th>Date</th>
-                                    <th>Shift</th>
-                                    <th>Employee Notes</th>
-                                    <th>Status</th>
-                                    <th class="text-center">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($availabilities as $item)
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="rounded-circle bg-soft-primary text-primary d-flex align-items-center justify-content-center" style="width:35px;height:35px;">
-                                                    <i data-feather="user" style="width:14px;"></i>
-                                                </div>
-                                                <div class="fw-bold">{{ $item->user->name }}</div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-soft-info text-info rounded-pill px-3">
-                                                {{ \Carbon\Carbon::parse($item->date)->format('D, d M Y') }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span class="fw-semibold text-dark">{{ $item->shift }}</span>
-                                        </td>
-                                        <td>
-                                            <small class="text-muted">{{ Str::limit($item->user_notes, 30) ?: '—' }}</small>
-                                        </td>
-                                        <td>
-                                            @if($item->status === 'pending')
-                                                <span class="badge bg-soft-warning text-warning fw-bold px-3 rounded-pill">Pending</span>
-                                            @elseif($item->status === 'approved')
-                                                <span class="badge bg-soft-success text-success fw-bold px-3 rounded-pill">Approved</span>
-                                            @else
-                                                <span class="badge bg-soft-danger text-danger fw-bold px-3 rounded-pill">Rejected</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div class="d-flex gap-1 justify-content-center">
-@if(auth()->user()->hasAdminPermission('availabilities','update'))
-                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
-                                                        data-bs-toggle="modal" data-bs-target="#processModal"
-                                                        data-id="{{ $item->id }}"
-                                                        data-employee="{{ $item->user->name }}"
-                                                        data-date="{{ \Carbon\Carbon::parse($item->date)->format('d M Y') }}"
-                                                        data-shift="{{ $item->shift }}"
-                                                        data-notes="{{ $item->user_notes }}"
-                                                        data-admin-notes="{{ $item->admin_notes }}"
-                                                        data-status="{{ $item->status }}">
-                                                    Review
-                                                </button>
-@endif
-@if(auth()->user()->hasAdminPermission('availabilities','delete'))
-                                                <form action="{{ route('availabilities.destroy', $item->id) }}" method="POST" onsubmit="return confirm('Delete this record?')">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
-                                                        <i data-feather="trash-2" style="width:13px;"></i>
-                                                    </button>
-                                                </form>
-@endif
-                                            </div>
-                                        </td>
-                                    </tr>
+        <div class="ga-scroll">
+            <table class="ga-table" id="gaTable">
+                <thead>
+                    <tr>
+                        <th class="who" rowspan="2">Guard</th>
+                        @foreach($days as $day => $label)
+                            <th colspan="2" class="day-start ga-date">{{ $label }}</th>
+                        @endforeach
+                        <th class="day-start" rowspan="2">Status</th>
+                        @if($canCreate || $canUpdate || $canDelete)<th class="col-act" rowspan="2">Actions</th>@endif
+                    </tr>
+                    <tr>
+                        @foreach($days as $day => $label)
+                            <th class="day day-start">Day</th>
+                            <th class="night">Night</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($guards as $guard)
+                        <tr data-name="{{ Str::lower($guard->name) }}" data-role="{{ $guard->role }}" data-status="{{ $guard->status ?? 'missing' }}"
+                            class="{{ $guard->status === 'rejected' ? 'ga-rejected' : '' }}">
+                            <td class="who">
+                                <div class="ga-who">
+                                    <span class="ga-av">{{ collect(preg_split('/\s+/', trim($guard->name)))->filter()->take(2)->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode('') }}</span>
+                                    <span><b>{{ $guard->name }}</b><small>{{ $guard->role }}</small></span>
+                                </div>
+                            </td>
+                            @foreach($days as $day => $label)
+                                @foreach(['day', 'night'] as $period)
+                                    @php $shifts = $guard->slots[$day][$period] ?? []; @endphp
+                                    <td class="{{ $period }} {{ $period === 'day' ? 'day-start' : '' }}">
+                                        @if($guard->status === null)
+                                            <span class="ga-dash">–</span>
+                                        @elseif($shifts)
+                                            <span class="ga-yes" title="{{ implode(', ', $shifts) }}">✓ Yes</span>
+                                        @else
+                                            <span class="ga-no">× No</span>
+                                        @endif
+                                    </td>
                                 @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
+                            @endforeach
+                            <td class="day-start"><span class="ga-pill {{ $guard->status ?? 'missing' }}">{{ $statusLabels[$guard->status ?? ''] }}</span></td>
+                            @if($canCreate || $canUpdate || $canDelete)
+                                <td class="col-act">
+                                    <div class="ga-act">
+                                        @if($guard->status === null)
+                                            @if($canCreate)
+                                                <button type="button" data-bs-toggle="modal" data-bs-target="#weekModal" data-id="{{ $guard->id }}">Add</button>
+                                            @endif
+                                        @else
+                                            @if($canUpdate)
+                                                <button type="button" data-bs-toggle="modal" data-bs-target="#weekModal" data-id="{{ $guard->id }}">{{ $guard->status === 'pending' ? 'Review' : 'Edit' }}</button>
+                                            @endif
+                                            @if($canDelete)
+                                                <form action="{{ route('availabilities.destroy') }}" method="POST" onsubmit="return confirm('Delete this guard\'s weekly availability?')">
+                                                    @csrf @method('DELETE')
+                                                    <input type="hidden" name="user_id" value="{{ $guard->id }}">
+                                                    <button type="submit" class="del" title="Delete" aria-label="Delete availability">✕</button>
+                                                </form>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </td>
+                            @endif
+                        </tr>
+                    @empty
+                        <tr><td colspan="17" class="py-5 text-muted">No employees found.</td></tr>
+                    @endforelse
+                    <tr id="gaNone" hidden><td colspan="17" class="py-4 text-muted">No guard matches these filters.</td></tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th class="who">Guards available</th>
+                        @foreach($days as $day => $label)
+                            @foreach(['day', 'night'] as $period)
+                                <td class="{{ $period }} {{ $period === 'day' ? 'day-start' : '' }} {{ $totals[$day][$period] < $minGuards ? 'low' : '' }}">{{ $totals[$day][$period] }}</td>
+                            @endforeach
+                        @endforeach
+                        <td class="day-start"></td>
+                        @if($canCreate || $canUpdate || $canDelete)<td class="col-act"></td>@endif
+                    </tr>
+                </tfoot>
+            </table>
         </div>
     </div>
 </div>
 
-{{-- Review Modal --}}
-<div class="modal fade" id="processModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 rounded-4 shadow">
+{{-- Weekly availability: add / edit --}}
+<div class="modal fade" id="weekModal" tabindex="-1" aria-labelledby="weekModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <form class="modal-content border-0 rounded-4 shadow" id="weekForm" method="POST">
+            @csrf
+            <input type="hidden" name="_method" id="weekMethod" value="PUT">
+            <input type="hidden" name="user_id" id="weekUser">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold">Review Availability</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div>
+                    <h5 class="modal-title fw-bold" id="weekModalTitle"></h5>
+                    <small class="text-muted">Select the shifts this guard can work. This repeats every week.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="processForm" method="POST">
-                @csrf @method('PUT')
-                <div class="modal-body">
-                    <div class="bg-light p-3 rounded-4 mb-3 small">
-                        <div class="row g-2">
-                            <div class="col-6"><strong>Employee:</strong> <span id="m-employee"></span></div>
-                            <div class="col-6"><strong>Date:</strong> <span id="m-date"></span></div>
-                            <div class="col-6"><strong>Shift:</strong> <span id="m-shift"></span></div>
-                            <div class="col-12 mt-2"><strong>Employee Notes:</strong> <p class="mb-0 text-muted" id="m-notes"></p></div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small">Change Status</label>
-                        <select name="status" id="m-status" class="form-select rounded-3">
+            <div class="modal-body">
+                <div class="ga-form-day head"><span></span><span>Day</span><span>Night</span></div>
+                <div id="weekDays"></div>
+                <div id="weekUserNotes" class="bg-light rounded-3 p-2 mt-3 small" hidden><strong>Employee notes:</strong> <span style="white-space:pre-line"></span></div>
+                <div class="row g-3 mt-1">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small" for="weekStatus">Status</label>
+                        <select name="status" id="weekStatus" class="form-select rounded-3">
+                            <option value="approved">Approved</option>
                             <option value="pending">Pending</option>
-                            <option value="approved">Approve</option>
-                            <option value="rejected">Reject</option>
+                            <option value="rejected">Rejected</option>
                         </select>
                     </div>
-
-                    <div class="mb-0">
-                        <label class="form-label fw-bold small">Admin Notes</label>
-                        <textarea name="admin_notes" id="m-admin-notes" class="form-control rounded-3" rows="3" placeholder="Notes for the employee..."></textarea>
+                    <div class="col-md-8">
+                        <label class="form-label fw-bold small" for="weekNotes">Admin notes</label>
+                        <textarea name="admin_notes" id="weekNotes" class="form-control rounded-3" rows="2" maxlength="2000" placeholder="Notes for the employee..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">Save Changes</button>
-                </div>
-            </form>
-        </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold" id="weekSave">Save</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const processModal = document.getElementById('processModal');
-    processModal.addEventListener('show.bs.modal', function (event) {
-        const btn = event.relatedTarget;
-        const id = btn.getAttribute('data-id');
-        
-        document.getElementById('m-employee').textContent = btn.getAttribute('data-employee');
-        document.getElementById('m-date').textContent = btn.getAttribute('data-date');
-        document.getElementById('m-shift').textContent = btn.getAttribute('data-shift');
-        document.getElementById('m-notes').textContent = btn.getAttribute('data-notes') || 'No notes provided';
-        document.getElementById('m-admin-notes').value = btn.getAttribute('data-admin-notes') || '';
-        document.getElementById('m-status').value = btn.getAttribute('data-status');
-        
-        document.getElementById('processForm').action = `/availabilities/${id}`;
+    const guards  = @json($guardData);
+    const days    = @json(array_keys($days));
+    const options = @json($shiftOptions);
+    const urls    = { POST: @json(route('availabilities.store')), PUT: @json(route('availabilities.update')) };
+    const $       = id => document.getElementById(id);
+
+    /* ---- add / edit popup ---- */
+    $('weekModal').addEventListener('show.bs.modal', function (event) {
+        const id     = event.relatedTarget.dataset.id;
+        const guard  = guards[id];
+        const isNew  = guard.status === null;
+
+        $('weekModalTitle').textContent = (isNew ? 'Add availability: ' : 'Edit availability: ') + guard.name;
+        $('weekMethod').value = isNew ? 'POST' : 'PUT';
+        $('weekForm').action  = isNew ? urls.POST : urls.PUT;
+        $('weekUser').value   = id;
+        $('weekStatus').value = guard.status || 'approved';
+        $('weekNotes').value  = guard.admin_notes || '';
+        $('weekSave').textContent = isNew ? 'Save availability' : 'Update availability';
+        $('weekUserNotes').hidden = !guard.user_notes;
+        $('weekUserNotes').querySelector('span').textContent = guard.user_notes || '';
+
+        $('weekDays').replaceChildren(...days.map(function (day) {
+            const row  = document.createElement('div');
+            const name = document.createElement('b');
+            row.className = 'ga-form-day';
+            name.textContent = day.charAt(0).toUpperCase() + day.slice(1);
+            row.append(name);
+
+            ['day', 'night'].forEach(function (period) {
+                const chips = document.createElement('div');
+                chips.className = 'ga-chips';
+                options[period].forEach(function (shift) {
+                    const label = document.createElement('label');
+                    const input = document.createElement('input');
+                    const text  = document.createElement('span');
+                    input.type    = 'checkbox';
+                    input.name    = 'shifts[' + day + '][]';
+                    input.value   = shift;
+                    input.checked = (guard.shifts[day] || []).includes(shift);
+                    text.textContent = shift;
+                    label.append(input, text);
+                    chips.append(label);
+                });
+                row.append(chips);
+            });
+            return row;
+        }));
     });
+
+    $('weekForm').addEventListener('submit', () => { $('weekSave').disabled = true; });
+
+    /* ---- filters ---- */
+    const rows = [...document.querySelectorAll('#gaTable tbody tr[data-status]')];
+
+    function applyFilters() {
+        const search = $('gaSearch').value.trim().toLowerCase();
+        const role   = $('gaRole').value;
+        const status = $('gaStatus').value;
+        let shown = 0;
+
+        rows.forEach(function (row) {
+            const match = row.dataset.name.includes(search)
+                && (!role || row.dataset.role === role)
+                && (!status || row.dataset.status === status);
+            row.hidden = !match;
+            shown += match;
+        });
+        $('gaNone').hidden = shown > 0 || rows.length === 0;
+    }
+
+    ['gaSearch', 'gaRole', 'gaStatus'].forEach(id => $(id).addEventListener('input', applyFilters));
+
+    $('gaShift').addEventListener('change', function () {
+        $('gaTable').classList.remove('only-day', 'only-night');
+        if (this.value) $('gaTable').classList.add(this.value);
+        document.querySelectorAll('.ga-date').forEach(th => { th.colSpan = this.value ? 1 : 2; });
+    });
+
+    $('gaReview')?.addEventListener('click', function () {
+        $('gaStatus').value = 'pending';
+        applyFilters();
+    });
+
+    applyFilters(); // the browser may restore old filter values on reload
 });
 </script>
 @endsection
