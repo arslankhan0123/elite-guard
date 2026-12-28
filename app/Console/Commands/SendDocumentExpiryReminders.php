@@ -21,19 +21,13 @@ class SendDocumentExpiryReminders extends Command
                             {--date= : Run as if today were this date (YYYY-MM-DD) - for testing}
                             {--dry-run : Do everything except actually sending the email}';
 
-    protected $description = 'For each tenant, find employees whose Work Eligibility / Security License / Driver License expires today up to 7 days ahead and email the SuperAdmins (via the tenant SMTP settings).';
+    protected $description = 'For each tenant, find employees whose Work Eligibility / Security License / Driver License expires within 7 days or expired in the last 14 days and email the SuperAdmins (via the tenant SMTP settings).';
 
-    /** days-from-today => label */
-    private const WINDOWS = [
-        7 => 'Expires in 7 days',
-        6 => 'Expires in 6 days',
-        5 => 'Expires in 5 days',
-        4 => 'Expires in 4 days',
-        3 => 'Expires in 3 days',
-        2 => 'Expires in 2 days',
-        1 => 'Expires in 1 day',
-        0 => 'Expires today',
-    ];
+    /** Reminder starts this many days before the expiry date ... */
+    private const DAYS_BEFORE = 7;
+
+    /** ... and continues daily for this many days after it (2 weeks), unless the expiry date is updated */
+    private const DAYS_AFTER = 14;
 
     /** key => [expiry column, number column, label, number label] */
     private const TYPES = [
@@ -77,9 +71,9 @@ class SendDocumentExpiryReminders extends Command
             ? Carbon::parse($this->option('date'), $tz)->startOfDay()
             : Carbon::now($tz)->startOfDay();
 
-        // date string => days left
+        // date string => days left (negative = already expired)
         $dateMap = [];
-        foreach (array_keys(self::WINDOWS) as $days) {
+        foreach (range(-self::DAYS_AFTER, self::DAYS_BEFORE) as $days) {
             $dateMap[$today->copy()->addDays($days)->toDateString()] = $days;
         }
 
@@ -116,11 +110,11 @@ class SendDocumentExpiryReminders extends Command
         }
 
         if (! $rows) {
-            $this->line("[{$tenant->name}] nothing expiring.");
+            $this->line("[{$tenant->name}] nothing expiring or recently expired.");
             return;
         }
 
-        // Soonest first, then by employee name
+        // Longest expired first, then the soonest to expire, then by employee name
         usort($rows, fn ($a, $b) => [$a['days'], $a['name'], $a['document']] <=> [$b['days'], $b['name'], $b['document']]);
 
         // SuperAdmins of this tenant (all of them get the email)
@@ -154,19 +148,27 @@ class SendDocumentExpiryReminders extends Command
         }
 
         $employeeCount = count(array_unique(array_column($rows, 'email')));
-        $subject       = 'Employee Document Expiry Reminder - ' . $today->format('d M Y');
+        $expiredCount  = count(array_filter($rows, fn ($r) => $r['days'] < 0));
+        $expiringCount = count($rows) - $expiredCount;
+        $subject       = 'Employee Document Expiry Reminder - '
+            . ($expiredCount ? "{$expiredCount} Expired - " : '')
+            . $today->format('d M Y');
 
         $html = view('emails.document-expiry', [
             'companyProfile' => $companyProfile,
             'logoSrc'        => $inline ? 'cid:eg-logo' : ($companyProfile['logo_url'] ?? ''),
             'rows'           => $rows,
             'employeeCount'  => $employeeCount,
+            'expiredCount'   => $expiredCount,
+            'expiringCount'  => $expiringCount,
+            'daysBefore'     => self::DAYS_BEFORE,
+            'daysAfter'      => self::DAYS_AFTER,
             'generatedAt'    => Carbon::now($tz)->format('d M Y, h:i A'),
             'reportDate'     => $today->format('d M Y'),
         ])->render();
 
         if ($this->option('dry-run')) {
-            $this->line("[{$tenant->name}] DRY RUN - " . count($rows) . " document(s), {$employeeCount} employee(s) -> " . $emails->implode(', '));
+            $this->line("[{$tenant->name}] DRY RUN - {$expiredCount} expired, {$expiringCount} expiring, {$employeeCount} employee(s) -> " . $emails->implode(', '));
             return;
         }
 
@@ -181,6 +183,6 @@ class SendDocumentExpiryReminders extends Command
             }
         }
 
-        $this->info("[{$tenant->name}] " . count($rows) . " document(s) expiring, emailed {$sent}/{$emails->count()} recipient(s).");
+        $this->info("[{$tenant->name}] {$expiredCount} expired, {$expiringCount} expiring document(s), emailed {$sent}/{$emails->count()} recipient(s).");
     }
 }
