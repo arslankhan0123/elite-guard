@@ -515,7 +515,32 @@
                 return;
             }
 
-            $customTable.DataTable({
+            // DataTables needs one cell per column in every body row. Rows that use
+            // colspan are taken out first: the "nothing found" row becomes the empty
+            // message, and a detail row is attached to the record above it.
+            const columnCount = $customTable.find('> thead > tr').first().children().length;
+            const detailRows = [];
+            let emptyMessage = null;
+            let recordRow = null;
+
+            $customTable.find('> tbody > tr').each(function() {
+                const $cells = $(this).children();
+
+                if ($cells.length === columnCount || !$cells.is('[colspan]')) {
+                    recordRow = this;
+                    return;
+                }
+
+                if (recordRow) {
+                    detailRows.push([recordRow, this]);
+                } else {
+                    emptyMessage = $('<div>').addClass($cells[0].className).html($cells[0].innerHTML)[0].outerHTML;
+                }
+
+                $(this).detach();
+            });
+
+            const table = $customTable.DataTable({
                 "pagingType": "simple_numbers",
                 "paging": !$customTable.is('[data-server-paginated]'),
                 "lengthChange": false,
@@ -524,9 +549,12 @@
                 "info": false,
                 "language": {
                     "search": "",
-                    "searchPlaceholder": "Search records..."
+                    "searchPlaceholder": "Search records...",
+                    "emptyTable": emptyMessage || "No records found."
                 }
             });
+
+            detailRows.forEach(([record, detail]) => table.row(record).child($(detail)).show());
         });
     </script>
 

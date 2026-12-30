@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Log;
 
 class AvailabilityController extends Controller
 {
-    /** A shift with fewer available guards than this is highlighted as "Low cover". */
-    private const MIN_GUARDS = 4;
-
     protected $availabilityRepo;
 
     public function __construct(AvailabilityRepository $availabilityRepo)
@@ -26,27 +23,7 @@ class AvailabilityController extends Controller
      */
     public function index()
     {
-        $guards = $this->availabilityRepo->allForAdmin();
-        $totals = $this->totals($guards);
-
-        $stats = [
-            'total'     => $guards->count(),
-            'submitted' => $guards->whereNotNull('status')->count(),
-            'approved'  => $guards->where('status', 'approved')->count(),
-            'pending'   => $guards->where('status', 'pending')->count(),
-            'missing'   => $guards->whereNull('status')->count(),
-            'low'       => collect($totals)->flatten()->filter(fn ($n) => $n < self::MIN_GUARDS)->count(),
-        ];
-
-        return view('admin.availabilities.index', [
-            'days'         => WeeklyAvailability::DAYS,
-            'guards'       => $guards,
-            'roles'        => $guards->pluck('role')->unique()->sort()->values(),
-            'totals'       => $totals,
-            'stats'        => $stats,
-            'minGuards'    => self::MIN_GUARDS,
-            'shiftOptions' => $this->availabilityRepo->shiftOptions(),
-        ]);
+        return view('admin.availabilities.index', $this->availabilityRepo->gridData());
     }
 
     /**
@@ -119,7 +96,7 @@ class AvailabilityController extends Controller
     public function export()
     {
         $guards = $this->availabilityRepo->allForAdmin();
-        $totals = $this->totals($guards);
+        $totals = $this->availabilityRepo->totals($guards);
 
         return response()->streamDownload(function () use ($guards, $totals) {
             $out = fopen('php://output', 'w');
@@ -152,21 +129,6 @@ class AvailabilityController extends Controller
             fputcsv($out, $footer);
             fclose($out);
         }, 'guard-availability.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** Guards available per weekday and shift; rejected ones are not counted. */
-    private function totals($guards): array
-    {
-        $counted = $guards->whereIn('status', ['approved', 'pending']);
-        $totals  = [];
-
-        foreach (array_keys(WeeklyAvailability::DAYS) as $day) {
-            foreach (['day', 'night'] as $period) {
-                $totals[$day][$period] = $counted->filter(fn ($guard) => ! empty($guard->slots[$day][$period]))->count();
-            }
-        }
-
-        return $totals;
     }
 
     private function validated(Request $request): array

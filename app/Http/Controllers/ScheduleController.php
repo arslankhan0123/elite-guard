@@ -10,6 +10,8 @@ use App\Models\Employee;
 use App\Models\SiteTour;
 use App\Models\SiteTourItem;
 use App\Models\WeeklyRunSheet;
+use App\Repositories\AvailabilityRepository;
+use App\Services\ScheduleDraftService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -114,7 +116,17 @@ class ScheduleController extends Controller
         $sites = Site::orderBy('name')->get();
         $weeklyRunSheets = WeeklyRunSheet::with(['entries.site'])->withCount('entries')->orderByDesc('week_start_date')->get();
 
+        // Drafts, busy guards and "+ Assign" candidates (null = its table is not created yet: the page works as before)
+        $planning = rescue(fn () => app(ScheduleDraftService::class)->week($weekStart));
+
+        // Weekly availability grid below the schedule (null = no permission, or its table is not created yet)
+        $availabilityGrid = $authUser->hasAdminPermission('availabilities', 'list')
+            ? rescue(fn () => app(AvailabilityRepository::class)->gridData($planning['busy'] ?? []))
+            : null;
+
         return view('admin.schedules.index', compact(
+            'availabilityGrid',
+            'planning',
             'schedules',
             'employees',
             'sites',
