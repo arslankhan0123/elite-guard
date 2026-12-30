@@ -85,6 +85,37 @@
             }
         }
 
+        // ---- planning: drafts, added site rows, "+ Assign" ----
+        $isFiltered = !empty($userId) || (!empty($shiftType) && $shiftType !== 'all') || !empty($siteId) || !empty($runsheetId);
+        // with a filter on, a cell can look empty although a guard is hidden by the filter: no planning then
+        $canPlan    = $planning && ! $isFiltered && auth()->user()->hasAdminPermission('schedules', 'create');
+        $canUnplan  = $planning && auth()->user()->hasAdminPermission('schedules', 'delete');
+        $canPublish = $planning && auth()->user()->hasAdminPermission('schedules', 'update');
+        $weekDrafts = $planning ? $planning['drafts'] : collect();
+
+        $emptyRow = fn ($name) => ['name' => $name, 'days' => array_fill(0, 7, [])];
+        $draftCells = []; // [site_id][dayIndex] => [ScheduleDraft, ...]
+        foreach ($weekDrafts as $draft) {
+            if ((!empty($userId) && (string) $draft->user_id !== (string) $userId)
+                || (!empty($siteId) && (string) $draft->site_id !== (string) $siteId)
+                || $shiftType === 'runsheet' || !empty($runsheetId)) {
+                continue;
+            }
+            $gridData[$draft->site_id] ??= $emptyRow($draft->site->name);
+            $draftCells[$draft->site_id][\Carbon\Carbon::parse($draft->date)->dayOfWeekIso - 1][] = $draft;
+        }
+
+        $emptyAddedSites = []; // added by hand and still without any guard: the row can be removed again
+        if ($canPlan) {
+            foreach ($planning['addedSites'] as $addedSite) {
+                if (!isset($gridData[$addedSite->id])) {
+                    $gridData[$addedSite->id] = $emptyRow($addedSite->name);
+                    $emptyAddedSites[$addedSite->id] = true;
+                }
+            }
+        }
+        $addableSites = $canPlan ? $sites->reject(fn ($site) => isset($gridData[$site->id])) : collect();
+
         uasort($gridData, function($a, $b) {
             return strcasecmp($a['name'], $b['name']);
         });
@@ -126,7 +157,7 @@
 
                         <div class="d-flex align-items-center gap-2">
                             <div class="me-2">
-                                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold" style="font-size: 0.85rem;">
+                                <span id="weeklyTotal" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold" style="font-size: 0.85rem;">
                                     Weekly Total: {{ round($weeklyTotalHours, 1) }}h
                                 </span>
                             </div>
@@ -232,9 +263,23 @@
             </div>
 
 
-            <!-- Assignments Grid Table -->
-            <div class="card shadow-sm border-0 rounded-4">
+            <!-- Assignments Grid Table (replaced as a whole after every planning action) -->
+            <div class="card shadow-sm border-0 rounded-4" id="planGrid" data-success="{{ session('success') }}" data-error="{{ session('error') }}">
                 <div class="card-body p-4">
+                    @if($planning)
+                        <script type="application/json" id="planData">@json((object) $planning['candidates'])</script>
+                    @endif
+                    @if($canPublish && $weekDrafts->isNotEmpty())
+                        <div class="plan-bar">
+                            <span><strong>{{ $weekDrafts->count() }} {{ Str::plural('draft', $weekDrafts->count()) }}</strong> not published yet. The guards cannot see {{ $weekDrafts->count() === 1 ? 'it' : 'them' }}.</span>
+                            <form action="{{ route('schedules.drafts.update') }}" method="POST" class="plan-form"
+                                  onsubmit="return confirm('Publish {{ $weekDrafts->count() }} {{ Str::plural('shift', $weekDrafts->count()) }}? The guards will see them and get a notification. Published shifts cannot be removed here.')">
+                                @csrf
+                                <input type="hidden" name="week_start_date" value="{{ $weekStart->format('Y-m-d') }}">
+                                <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">Publish {{ $weekDrafts->count() }} {{ Str::plural('shift', $weekDrafts->count()) }}</button>
+                            </form>
+                        </div>
+                    @endif
                     <div class="table-responsive">
                         <table class="table table-bordered align-middle text-center mb-0" style="border-color: #e2e8f0;">
                             <thead class="table-light">
@@ -254,6 +299,14 @@
                                         <td class="fw-bold text-dark text-start align-middle" style="background-color: #fcfdfe;">
                                             {{ $siteData['name'] }}
                                             <div class="small text-muted fw-semibold mt-1">Total: {{ round($siteTotalHours[$siteId] ?? 0, 1) }}h</div>
+                                            @if(isset($emptyAddedSites[$siteId]))
+                                                <form action="{{ route('schedules.sites.destroy') }}" method="POST" class="plan-form">
+                                                    @csrf @method('DELETE')
+                                                    <input type="hidden" name="site_id" value="{{ $siteId }}">
+                                                    <input type="hidden" name="week_start_date" value="{{ $weekStart->format('Y-m-d') }}">
+                                                    <button type="submit" class="plan-link">Remove row</button>
+                                                </form>
+                                            @endif
                                         </td>
                                         @foreach($siteData['days'] as $dayIndex => $dayUsers)
                                             <td class="align-middle">
@@ -272,8 +325,28 @@
                                                             <span class="text-secondary small fw-normal">({{ round($userData['hours'], 1) }}h)</span>
                                                         </div>
                                                     @endforeach
-                                                @else
+                                                @endif
+                                                @foreach($draftCells[$siteId][$dayIndex] ?? [] as $draft)
+                                                    <div class="plan-draft">
+                                                        <span class="plan-tag">Draft</span>
+                                                        <strong>{{ $draft->user->name }}</strong>
+                                                        <small>{{ \Carbon\Carbon::parse($draft->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::parse($draft->end_time)->format('g:i A') }}</small>
+                                                        @if($canUnplan)
+                                                            <form action="{{ route('schedules.drafts.destroy', $draft->id) }}" method="POST" class="plan-form">
+                                                                @csrf @method('DELETE')
+                                                                <button type="submit" title="Remove draft" aria-label="Remove draft of {{ $draft->user->name }}">✕</button>
+                                                            </form>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                                @if(count($dayUsers) === 0 && empty($draftCells[$siteId][$dayIndex]))
                                                     <span class="text-muted small">---</span>
+                                                    {{-- site rows only (integer key); past days have no candidates list --}}
+                                                    @if($canPlan && is_int($siteId) && isset($planning['candidates'][$daysOfWeek[$dayIndex]->format('Y-m-d')]))
+                                                        <button type="button" class="plan-assign" data-bs-toggle="modal" data-bs-target="#planModal"
+                                                                data-site-id="{{ $siteId }}" data-site="{{ $siteData['name'] }}"
+                                                                data-date="{{ $daysOfWeek[$dayIndex]->format('Y-m-d') }}" data-day="{{ $daysOfWeek[$dayIndex]->format('l, d M') }}">+ Assign</button>
+                                                    @endif
                                                 @endif
                                             </td>
                                         @endforeach
@@ -289,11 +362,187 @@
                                     </tr>
                                 @endforelse
                             </tbody>
+                            @if($addableSites->isNotEmpty())
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="8" class="text-start">
+                                            <form action="{{ route('schedules.sites.store') }}" method="POST" class="plan-form d-flex align-items-center gap-2 flex-wrap">
+                                                @csrf
+                                                <input type="hidden" name="week_start_date" value="{{ $weekStart->format('Y-m-d') }}">
+                                                <select name="site_id" class="form-select form-select-sm rounded-3" style="max-width: 280px;" aria-label="Site to add" required>
+                                                    <option value="">+ Add more site...</option>
+                                                    @foreach($addableSites as $addable)
+                                                        <option value="{{ $addable->id }}">{{ $addable->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold">Add site</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            @endif
                         </table>
                     </div>
                 </div>
+            </div>
         </div>
     </div>
+
+    @if($availabilityGrid)
+        <div class="mt-4">
+            @include('admin.availabilities._grid', $availabilityGrid + ['gridWeek' => $weekStart])
+        </div>
+    @endif
+
+    @if($planning)
+        {{-- "+ Assign": guards available on the chosen day --}}
+        <div class="modal fade" id="planModal" tabindex="-1" aria-labelledby="planModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <form action="{{ route('schedules.drafts.store') }}" method="POST" class="modal-content border-0 rounded-4 shadow plan-form">
+                    @csrf
+                    <input type="hidden" name="site_id" id="planSite">
+                    <input type="hidden" name="date" id="planDate">
+                    <div class="modal-header border-0 pb-2">
+                        <div>
+                            <h5 class="modal-title fw-bold" id="planModalTitle"></h5>
+                            <small class="text-muted" id="planDay"></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body pt-1">
+                        <input type="search" id="planSearch" class="form-control form-control-sm rounded-3 mb-2" placeholder="Search guard..." aria-label="Search guard">
+                        <div id="planGuards"></div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="planMessage" role="status" aria-live="polite" hidden></div>
+
+        <style>
+            .plan-form { margin: 0; }
+            .plan-saving { opacity: .55; pointer-events: none; transition: opacity .15s; }
+            #planMessage { position: fixed; right: 24px; bottom: 24px; z-index: 1090; max-width: min(420px, calc(100vw - 48px)); padding: 12px 18px; border-radius: 10px; background: #14532d; color: #fff; font-weight: 600; font-size: .88rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+            #planMessage.error { background: #b42318; }
+            .plan-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: #fff7e0; border: 1px solid #f0d48a; border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; color: #6b4a00; }
+            .plan-assign { display: block; margin: 4px auto 0; background: #fff; border: 1px dashed #7aa7e0; color: #1d5fae; border-radius: 8px; padding: 3px 10px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+            .plan-assign:hover, .plan-assign:focus-visible { background: #edf4fd; border-style: solid; }
+            .plan-draft { position: relative; background: #fff7e0; border: 1px dashed #dba93a; border-radius: 8px; padding: 6px 22px 6px 10px; margin: 4px 0; text-align: left; color: #3d2f0c; font-size: .84rem; line-height: 1.3; }
+            .plan-draft strong, .plan-draft small { display: block; }
+            .plan-draft small { color: #7a6233; }
+            .plan-tag { font-size: .66rem; font-weight: 700; color: #8a5a00; }
+            .plan-draft form { position: absolute; top: 2px; right: 2px; }
+            .plan-draft button { border: 0; background: transparent; color: #b42318; font-size: .8rem; line-height: 1; padding: 5px; border-radius: 6px; }
+            .plan-draft button:hover { background: #fde4e4; }
+            .plan-link { border: 0; background: transparent; padding: 2px 0; color: #b42318; font-size: .76rem; font-weight: 600; text-decoration: underline; }
+            .plan-guard { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; color: #1f2d4d; }
+            .plan-guard:hover, .plan-guard:focus-visible { border-color: #1d5fae; background: #f3f7fd; }
+            .plan-guard[hidden] { display: none; }
+            .plan-guard small { display: block; color: #64748b; }
+            .plan-guard .time { color: #14532d; background: #c9ebd6; border-radius: 6px; padding: 3px 8px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+        </style>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const byId = id => document.getElementById(id);
+
+                byId('planModal').addEventListener('show.bs.modal', function (event) {
+                    const cell   = event.relatedTarget.dataset;
+                    const guards = JSON.parse(byId('planData').textContent)[cell.date] || [];
+
+                    byId('planSite').value = cell.siteId;
+                    byId('planDate').value = cell.date;
+                    byId('planModalTitle').textContent = 'Assign to ' + cell.site;
+                    byId('planDay').textContent = cell.day + ' · ' + guards.length + (guards.length === 1 ? ' guard' : ' guards') + ' available';
+                    byId('planSearch').value = '';
+                    byId('planSearch').hidden = guards.length < 8;
+
+                    byId('planGuards').replaceChildren(...guards.map(function (guard) {
+                        const button = document.createElement('button');
+                        const who    = document.createElement('span');
+                        const name   = document.createElement('strong');
+                        const role   = document.createElement('small');
+                        const time   = document.createElement('span');
+                        button.className = 'plan-guard';
+                        button.name  = 'user_id';
+                        button.value = guard.id;
+                        name.textContent = guard.name;
+                        role.textContent = guard.role;
+                        time.className   = 'time';
+                        time.textContent = guard.time;
+                        who.append(name, role);
+                        button.append(who, time);
+                        return button;
+                    }));
+
+                    if (!guards.length) {
+                        byId('planGuards').textContent = 'No guard with an approved availability is free on this day.';
+                    }
+                });
+
+                byId('planSearch').addEventListener('input', function () {
+                    const search = this.value.trim().toLowerCase();
+                    document.querySelectorAll('.plan-guard').forEach(button => {
+                        button.hidden = !button.textContent.toLowerCase().includes(search);
+                    });
+                });
+                // Enter in the search box must not assign the first guard
+                byId('planSearch').addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+
+                /* ---- add site / assign / remove / publish without reloading the page ---- */
+                const message = byId('planMessage');
+                let messageTimer, saving = false;
+
+                function showMessage(text, isError) {
+                    message.textContent = text;
+                    message.classList.toggle('error', isError);
+                    message.hidden = !text;
+                    clearTimeout(messageTimer);
+                    messageTimer = setTimeout(() => { message.hidden = true; }, isError ? 9000 : 4000);
+                }
+
+                // delegated, because the table is replaced after every action
+                document.addEventListener('submit', async function (event) {
+                    const form = event.target;
+                    if (!form.matches('.plan-form') || event.defaultPrevented) return;
+                    event.preventDefault();
+                    if (saving) return;
+                    saving = true;
+
+                    const data = new FormData(form);
+                    if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
+                    bootstrap.Modal.getInstance(byId('planModal'))?.hide();
+                    byId('planGrid').classList.add('plan-saving');
+
+                    try {
+                        // the server answers with the updated page: take the changed parts out of it
+                        const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
+                        const page     = new DOMParser().parseFromString(await response.text(), 'text/html');
+                        const grid     = page.getElementById('planGrid');
+
+                        if (!response.ok || !grid) {
+                            window.location.reload(); // e.g. logged out meanwhile
+                            return;
+                        }
+
+                        byId('planGrid').replaceWith(grid);
+                        ['#weeklyTotal', '.ga-cards', '#gaTable tbody', '#gaTable tfoot'].forEach(function (selector) {
+                            const fresh = page.querySelector(selector);
+                            document.querySelector(selector)?.replaceWith(...(fresh ? [fresh] : []));
+                        });
+                        document.dispatchEvent(new Event('availability:updated'));
+                        window.feather?.replace();
+                        showMessage(grid.dataset.error || grid.dataset.success, !!grid.dataset.error);
+                    } catch (error) {
+                        byId('planGrid').classList.remove('plan-saving');
+                        showMessage('Could not save. Please check your connection and try again.', true);
+                    } finally {
+                        saving = false;
+                    }
+                });
+            });
+        </script>
+    @endif
 
     <!-- Assign Sites Modal -->
     <div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalLabel" aria-hidden="true">

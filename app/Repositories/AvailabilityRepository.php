@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class AvailabilityRepository
 {
+    /** A shift with fewer available guards than this is highlighted as "Low cover". */
+    private const MIN_GUARDS = 4;
+
     /* ---------------------------------------------------------------------
      | Weekly availability: one record per employee, the same every week
      * ------------------------------------------------------------------- */
@@ -65,6 +68,50 @@ class AvailabilityRepository
                     'slots'       => $slots,
                 ];
             });
+    }
+
+    /**
+     * Everything the view admin.availabilities._grid needs.
+     *
+     * @param array $busy guards already assigned in the shown week: [user_id => ['monday' => ['site' => ..., 'draft' => bool]]]
+     */
+    public function gridData(array $busy = []): array
+    {
+        $guards = $this->allForAdmin();
+        $totals = $this->totals($guards, $busy);
+
+        return [
+            'days'         => WeeklyAvailability::DAYS,
+            'guards'       => $guards,
+            'busy'         => $busy,
+            'roles'        => $guards->pluck('role')->unique()->sort()->values(),
+            'totals'       => $totals,
+            'stats'        => [
+                'total'     => $guards->count(),
+                'submitted' => $guards->whereNotNull('status')->count(),
+                'approved'  => $guards->where('status', 'approved')->count(),
+                'pending'   => $guards->where('status', 'pending')->count(),
+                'missing'   => $guards->whereNull('status')->count(),
+                'low'       => collect($totals)->flatten()->filter(fn ($n) => $n < self::MIN_GUARDS)->count(),
+            ],
+            'minGuards'    => self::MIN_GUARDS,
+            'shiftOptions' => $this->shiftOptions(),
+        ];
+    }
+
+    /** Guards available per weekday and shift; rejected and already assigned ones are not counted. */
+    public function totals(Collection $guards, array $busy = []): array
+    {
+        $counted = $guards->whereIn('status', ['approved', 'pending']);
+        $totals  = [];
+
+        foreach (array_keys(WeeklyAvailability::DAYS) as $day) {
+            foreach (['day', 'night'] as $period) {
+                $totals[$day][$period] = $counted->filter(fn ($guard) => ! empty($guard->slots[$day][$period]) && empty($busy[$guard->id][$day]))->count();
+            }
+        }
+
+        return $totals;
     }
 
     /** Weekly availability of one employee for the API, or null when nothing was submitted. */

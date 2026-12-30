@@ -1080,6 +1080,12 @@ Route::middleware(['auth', 'verified', 'superadmin'])->group(function () {
         Route::post('/update', [ScheduleController::class, 'update'])->name('schedules.update');
         Route::get('/delete/{id}', [ScheduleController::class, 'destroy'])->name('schedules.delete');
         Route::get('/ajax/{user_id}', [ScheduleController::class, 'getAjaxSchedule'])->name('schedules.ajax');
+        // planning on the Schedules page (drafts are not visible to the guards until they are published)
+        Route::post('/sites', [\App\Http\Controllers\ScheduleDraftController::class, 'addSite'])->name('schedules.sites.store');
+        Route::delete('/sites', [\App\Http\Controllers\ScheduleDraftController::class, 'removeSite'])->name('schedules.sites.destroy');
+        Route::post('/drafts', [\App\Http\Controllers\ScheduleDraftController::class, 'store'])->name('schedules.drafts.store');
+        Route::post('/drafts/publish', [\App\Http\Controllers\ScheduleDraftController::class, 'publish'])->name('schedules.drafts.update');
+        Route::delete('/drafts/{id}', [\App\Http\Controllers\ScheduleDraftController::class, 'destroy'])->name('schedules.drafts.destroy');
     });
 
     Route::post('/employee-run-sheets/update', [\App\Http\Controllers\RunSheetController::class, 'update'])->name('run-sheets.update');
