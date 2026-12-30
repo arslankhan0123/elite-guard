@@ -17,7 +17,31 @@ use Illuminate\Support\Facades\Log;
 class CheckMissedClockOuts extends Command
 {
     protected $signature = 'shifts:check-missed-clockouts';
-    protected $description = 'For each tenant, notify a guard (and all other SuperAdmins) from 10 min before shift END until 30 min after, when the guard clocked in but has not clocked out.';
+    protected $description = 'For each tenant, when a guard clocked in but has not clocked out: remind the guard from 10 minutes before the shift END, and alert admins (push + email + DB notification) from 10 minutes after it. Both until 1 hour after the shift end.';
+
+    /** The guard gets reminders from this many minutes BEFORE the shift end. */
+    private const GUARD_FROM_BEFORE = 10;
+
+    /** Admins (push, email, bell) are alerted only from this many minutes AFTER the shift end. */
+    private const ADMIN_FROM_AFTER = 10;
+
+    /** Everything stops this many minutes after the shift end. */
+    private const STOP_AFTER = 60;
+
+    /** The command runs every RUN_EVERY minutes; each audience is notified every REPEAT_EVERY minutes. */
+    private const RUN_EVERY = 5;
+    private const REPEAT_EVERY = 15;
+
+    /** One time for the whole run, so slow emails of one tenant do not shift the timing of the next. */
+    private Carbon $runAt;
+
+    /** True on the run that is $firstAt minutes from the shift end, then every REPEAT_EVERY minutes. */
+    private function isDue(int $minutesFromEnd, int $firstAt): bool
+    {
+        $sinceFirst = $minutesFromEnd - $firstAt;
+
+        return $sinceFirst >= 0 && $sinceFirst % self::REPEAT_EVERY < self::RUN_EVERY;
+    }
 
     private function logBoth(string $message, string $level = 'info'): void
     {
@@ -33,6 +57,8 @@ class CheckMissedClockOuts extends Command
 
     public function handle(): int
     {
+        $this->runAt = Carbon::now()->startOfMinute();
+
         $this->logBoth('==================================================');
         $this->logBoth('START: Checking missed clock-outs across all tenants...');
 
@@ -57,7 +83,7 @@ class CheckMissedClockOuts extends Command
     private function processTenant(Tenant $tenant): void
     {
         $tz  = Setting::get('timezone', config('app.timezone', 'UTC'));
-        $now = Carbon::now($tz);
+        $now = $this->runAt->copy()->setTimezone($tz);
         $yesterday = $now->copy()->subDay()->toDateString();
 
         $this->logBoth('--------------------------------------------------');
@@ -105,10 +131,10 @@ class CheckMissedClockOuts extends Command
             });
 
             // Target = a shift the guard CHECKED IN to (but not checked out) whose END
-            // window (end-10min .. end+30min) contains NOW. (active shifts + checked-in)
+            // window (end-10min .. end+1h) contains NOW. (active shifts + checked-in)
             $target = $mapped->filter(function ($shift) use ($now, $userId) {
-                $ws = $shift->end_datetime->copy()->subMinutes(10);
-                $we = $shift->end_datetime->copy()->addMinutes(30);
+                $ws = $shift->end_datetime->copy()->subMinutes(self::GUARD_FROM_BEFORE);
+                $we = $shift->end_datetime->copy()->addMinutes(self::STOP_AFTER);
                 if (! $now->between($ws, $we)) {
                     return false;
                 }
@@ -130,6 +156,9 @@ class CheckMissedClockOuts extends Command
             $isBeforeEnd   = $now->lt($target->end_datetime);
             $minutesPast   = $isBeforeEnd ? 0 : (int) $target->end_datetime->diffInMinutes($now);
             $minutesBefore = $isBeforeEnd ? (int) $now->diffInMinutes($target->end_datetime) : 0;
+            $minutesFromEnd = (int) floor(($now->getTimestamp() - $target->end_datetime->getTimestamp()) / 60); // negative = not ended yet
+            $guardDue      = $this->isDue($minutesFromEnd, -self::GUARD_FROM_BEFORE);
+            $adminDue      = $this->isDue($minutesFromEnd, self::ADMIN_FROM_AFTER);
             $endFormatted  = $target->end_datetime->format('g:i A');
             $dateFormatted = $target->end_datetime->format('d M Y');
             $shiftName     = $target->shift_name ?: 'Regular Shift';
@@ -137,18 +166,10 @@ class CheckMissedClockOuts extends Command
                 ? "Shift ends in {$minutesBefore} min (at {$endFormatted})"
                 : "Shift ended {$minutesPast} min ago (at {$endFormatted})";
 
-            // ── Save DB notification ───────────────────────────────────────
-            AdminNotification::create([
-                'type'     => 'missed_clock_out',
-                'title'    => "Missed Clock-Out: {$user->name}",
-                'message'  => "{$user->name} has not clocked out at {$locationName}. {$timeContext}.",
-                'shift_id' => $target->id,
-                'user_id'  => $user->id,
-            ]);
-            $this->logBoth("   => DB notification saved.");
-
             // ── 1) Push to the GUARD (their own reminder) — 1 only ─────────
-            if (! empty($user->fcm_token)) {
+            if (! $guardDue) {
+                $this->logBoth("   => Guard reminder not due on this run ({$minutesFromEnd} min from end).");
+            } elseif (! empty($user->fcm_token)) {
                 $guardTag = 'clock_out_guard_' . $target->id . '_' . $now->timestamp;
                 $this->logBoth("   => IN WINDOW. Guard push to '{$user->name}' (tag: {$guardTag})...");
                 $ok = MissedClockOutNotification::pushTo(
@@ -164,6 +185,12 @@ class CheckMissedClockOuts extends Command
                 $this->logBoth("   => In window but guard has NO fcm_token. Guard push skipped.", 'warn');
             }
 
+            // Admins hear about it only once the guard is really late
+            if (! $adminDue) {
+                $this->logBoth("   => Admin alert not due on this run ({$minutesFromEnd} min from end, first one at +" . self::ADMIN_FROM_AFTER . ").");
+                continue;
+            }
+
             // ── 2) Admin push to OTHER SuperAdmins (skip the guard himself) ─
             $adminPushes += $this->pushSuperAdmins(
                 $superAdmins, (int) $userId, $target->id, $user->name, $locationName, $endFormatted, $minutesPast, $minutesBefore, $isBeforeEnd, $now
@@ -173,6 +200,16 @@ class CheckMissedClockOuts extends Command
             $emails += $this->emailSuperAdmins(
                 $superAdmins, (int) $userId, $user->name, $locationName, $shiftName, $dateFormatted, $endFormatted, $timeContext
             );
+
+            // ── 4) Save DB notification ───────────────────────────────────────
+            AdminNotification::create([
+                'type'     => 'missed_clock_out',
+                'title'    => "Missed Clock-Out: {$user->name}",
+                'message'  => "{$user->name} has not clocked out at {$locationName}. {$timeContext}.",
+                'shift_id' => $target->id,
+                'user_id'  => $user->id,
+            ]);
+            $this->logBoth("   => DB notification saved.");
         }
 
         $this->logBoth("SUMMARY [{$tenant->db_name}]: users checked = {$byUser->count()}, guard pushes = {$guardPushes}, admin pushes = {$adminPushes}, emails = {$emails}");

@@ -77,7 +77,7 @@
             </table>
 
             <p style="margin:0 0 24px;color:#6b7280;font-size:14px;line-height:1.6;">
-              Please take appropriate action. This alert is automatically generated when no clock-out is detected within 10 minutes before the scheduled shift end time.
+              Please take appropriate action. This alert is automatically generated when no clock-out is detected 10 minutes after the scheduled shift end time.
             </p>
 
             <!-- CTA Button -->

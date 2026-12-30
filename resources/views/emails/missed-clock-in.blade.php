@@ -77,7 +77,7 @@
             </table>
 
             <p style="margin:0 0 24px;color:#6b7280;font-size:14px;line-height:1.6;">
-              Please take appropriate action. This alert was automatically generated when no clock-in was detected within 60 minutes of the scheduled start time.
+              Please take appropriate action. This alert was automatically generated when no clock-in was detected 10 minutes after the scheduled start time.
             </p>
 
             <!-- CTA Button -->
