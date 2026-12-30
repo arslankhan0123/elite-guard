@@ -17,7 +17,28 @@ use Illuminate\Support\Facades\Log;
 class CheckMissedClockIns extends Command
 {
     protected $signature = 'shifts:check-missed-clockins';
-    protected $description = 'For each tenant, resolve each user\'s active shift (like the API) and, from the shift start time for 1 hour: push a clock-in reminder to the guard + push + email ALL OTHER SuperAdmins, and save a DB notification.';
+    protected $description = 'For each tenant, resolve each user\'s active shift (like the API) and, until 1 hour after the shift start: push a clock-in reminder to the guard from 10 minutes before the start, and alert admins (push + email + DB notification) from 10 minutes after it.';
+
+    /** The guard gets reminders from this many minutes BEFORE the shift start. */
+    private const GUARD_FROM_BEFORE = 10;
+
+    /** Admins (push, email, bell) are alerted only from this many minutes AFTER the shift start. */
+    private const ADMIN_FROM_AFTER = 10;
+
+    /** The command runs every RUN_EVERY minutes; each audience is notified every REPEAT_EVERY minutes. */
+    private const RUN_EVERY = 5;
+    private const REPEAT_EVERY = 15;
+
+    /** One time for the whole run, so slow emails of one tenant do not shift the timing of the next. */
+    private Carbon $runAt;
+
+    /** True on the run that is $firstAt minutes from the shift start, then every REPEAT_EVERY minutes. */
+    private function isDue(int $minutesFromStart, int $firstAt): bool
+    {
+        $sinceFirst = $minutesFromStart - $firstAt;
+
+        return $sinceFirst >= 0 && $sinceFirst % self::REPEAT_EVERY < self::RUN_EVERY;
+    }
 
     private function logBoth(string $message, string $level = 'info'): void
     {
@@ -33,6 +54,8 @@ class CheckMissedClockIns extends Command
 
     public function handle(): int
     {
+        $this->runAt = Carbon::now()->startOfMinute();
+
         $this->logBoth('==================================================');
         $this->logBoth('START: Checking active shifts across all tenants...');
 
@@ -57,7 +80,7 @@ class CheckMissedClockIns extends Command
     private function processTenant(Tenant $tenant): void
     {
         $tz  = Setting::get('timezone', config('app.timezone', 'UTC'));
-        $now = Carbon::now($tz);
+        $now = $this->runAt->copy()->setTimezone($tz);
         $yesterday = $now->copy()->subDay()->toDateString();
 
         $this->logBoth('--------------------------------------------------');
@@ -130,8 +153,8 @@ class CheckMissedClockIns extends Command
 
             $this->logBoth("User '{$user->name}' (id={$userId}) => active shift #{$active->id} | type: {$active->type} | {$active->start_datetime->toDateTimeString()} -> {$active->end_datetime->toDateTimeString()} | location: {$locationName}");
 
-            // Notification window: START .. START + 1 hour
-            $windowStart = $active->start_datetime->copy();
+            // Notification window: 10 min before START .. START + 1 hour
+            $windowStart = $active->start_datetime->copy()->subMinutes(self::GUARD_FROM_BEFORE);
             $windowEnd   = $active->start_datetime->copy()->addHour();
 
             if (! $now->between($windowStart, $windowEnd)) {
@@ -145,25 +168,20 @@ class CheckMissedClockIns extends Command
                 continue;
             }
 
-            $minutesLate    = (int) $active->start_datetime->diffInMinutes($now);
+            // Negative = the shift has not started yet
+            $minutesLate    = (int) floor(($now->getTimestamp() - $active->start_datetime->getTimestamp()) / 60);
+            $guardDue       = $this->isDue($minutesLate, -self::GUARD_FROM_BEFORE);
+            $adminDue       = $this->isDue($minutesLate, self::ADMIN_FROM_AFTER);
             $startFormatted = $active->start_datetime->format('g:i A');
             $dateFormatted  = $active->start_datetime->format('d M Y');
             $shiftName      = $active->shift_name ?: 'Regular Shift';
 
-            // ── Save DB notification (web bell) ────────────────────────────
-            AdminNotification::create([
-                'type'     => 'missed_clock_in',
-                'title'    => "Missed Clock-In: {$user->name}",
-                'message'  => "{$user->name} has not clocked in for their shift at {$locationName}. Shift started at {$startFormatted} ({$minutesLate} min ago).",
-                'shift_id' => $active->id,
-                'user_id'  => $user->id,
-            ]);
-            $this->logBoth("   => DB notification saved.");
-
             // ── 1) Push to the GUARD (their own reminder) — 1 only ─────────
-            if (! empty($user->fcm_token)) {
+            if (! $guardDue) {
+                $this->logBoth("   => Guard reminder not due on this run ({$minutesLate} min from start).");
+            } elseif (! empty($user->fcm_token)) {
                 $guardTag = 'clock_in_guard_' . $active->id . '_' . $now->timestamp;
-                $this->logBoth("   => IN WINDOW. Guard push to '{$user->name}' (tag: {$guardTag}, {$minutesLate} min after start)...");
+                $this->logBoth("   => IN WINDOW. Guard push to '{$user->name}' (tag: {$guardTag}, {$minutesLate} min from start)...");
                 $ok = MissedClockInNotification::pushTo(
                     $user, $user->name, $locationName, $startFormatted, $minutesLate, true, $guardTag
                 );
@@ -177,6 +195,12 @@ class CheckMissedClockIns extends Command
                 $this->logBoth("   => In window but guard has NO fcm_token. Guard push skipped.", 'warn');
             }
 
+            // Admins hear about it only once the guard is really late
+            if (! $adminDue) {
+                $this->logBoth("   => Admin alert not due on this run ({$minutesLate} min from start, first one at +" . self::ADMIN_FROM_AFTER . ").");
+                continue;
+            }
+
             // ── 2) Admin push to OTHER SuperAdmins (skip the guard himself) ─
             $adminPushes += $this->pushSuperAdmins(
                 $superAdmins, (int) $userId, $active->id, $user->name, $locationName, $startFormatted, $minutesLate, $now
@@ -186,6 +210,16 @@ class CheckMissedClockIns extends Command
             $emails += $this->emailSuperAdmins(
                 $superAdmins, (int) $userId, $user->name, $locationName, $shiftName, $dateFormatted, $startFormatted, $minutesLate
             );
+
+            // ── 4) Save DB notification (web bell) ────────────────────────────
+            AdminNotification::create([
+                'type'     => 'missed_clock_in',
+                'title'    => "Missed Clock-In: {$user->name}",
+                'message'  => "{$user->name} has not clocked in for their shift at {$locationName}. Shift started at {$startFormatted} ({$minutesLate} min ago).",
+                'shift_id' => $active->id,
+                'user_id'  => $user->id,
+            ]);
+            $this->logBoth("   => DB notification saved.");
         }
 
         $this->logBoth("SUMMARY [{$tenant->db_name}]: users checked = {$byUser->count()}, guard pushes = {$guardPushes}, admin pushes = {$adminPushes}, emails = {$emails}");

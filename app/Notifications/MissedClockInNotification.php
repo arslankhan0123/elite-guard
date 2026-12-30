@@ -47,7 +47,9 @@ class MissedClockInNotification extends Notification
     {
         if ($this->forGuard) {
             $title = '⏰ Clock-In Reminder';
-            $body  = "You haven't clocked in for your shift at {$this->siteName}. It started at {$this->startTime} ({$this->minutesLate} min ago). Please clock in now.";
+            $body  = $this->minutesLate < 0
+                ? "Your shift at {$this->siteName} starts at {$this->startTime} (in " . abs($this->minutesLate) . " min). Please remember to clock in."
+                : "You haven't clocked in for your shift at {$this->siteName}. It started at {$this->startTime} ({$this->minutesLate} min ago). Please clock in now.";
         } else {
             $title = '⚠️ Missed Clock-In Alert';
             $body  = "{$this->guardName} has not clocked in at {$this->siteName}. Shift started at {$this->startTime} ({$this->minutesLate} min ago).";
@@ -68,7 +70,7 @@ class MissedClockInNotification extends Notification
             'guard_name'    => $this->guardName,
             'site_name'     => $this->siteName,
             'start_time'    => $this->startTime,
-            'minutes_late'  => (string) $this->minutesLate,
+            'minutes_late'  => (string) max(0, $this->minutesLate),
             'for_guard'     => $this->forGuard ? '1' : '0',
             'tag'           => $tag,
             // Unique numeric id the mobile app can use so each push shows separately (no override)
