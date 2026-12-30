@@ -23,6 +23,20 @@
     $canOfferSave     = $authUser->hasAdminPermission('employee-offer-letter', 'update');
     $canPaySlip       = $authUser->hasAdminPermission('employee-pay-slip', 'list');
     $canPaySlipSave   = $authUser->hasAdminPermission('employee-pay-slip', 'update');
+
+    // Filter options come from the listed employees ("calgary" and "Calgary" are one option)
+    $filterOptions = fn ($values) => $values->map(fn ($v) => trim((string) $v))->filter()
+        ->sortByDesc(fn ($v) => $v)->keyBy(fn ($v) => Str::lower($v))
+        ->map(fn ($v) => Str::ucfirst($v))->sortKeys();
+    $employeeFilters = [
+        'role'        => ['All roles', $filterOptions($employees->pluck('user.role'))],
+        'designation' => ['All designations', $filterOptions($employees->pluck('user.candidate.designation'))],
+        'city'        => ['All cities', $filterOptions($employees->pluck('user.candidate.city'))],
+        'status'      => ['All statuses', ['active' => 'Active', 'inactive' => 'Inactive']],
+        'profile'     => ['Any profile %', ['0-49' => 'Below 50%', '50-79' => '50% - 79%', '80-99' => '80% - 99%', '100-100' => 'Complete (100%)']],
+        'email'       => ['Email: all', ['sent' => 'Email sent', 'not-sent' => 'Email not sent']],
+    ];
+    $filterLabels = ['role' => 'Role', 'designation' => 'Designation', 'city' => 'City', 'status' => 'Status', 'profile' => 'Profile complete', 'email' => 'Email sent'];
 @endphp
     <div class="row">
         <div class="col-12">
@@ -39,6 +53,25 @@
                             <i data-feather="plus" class="me-1"></i> Add Employee
                         </a>
 @endif
+                    </div>
+
+                    <div id="employeeFilters" class="row g-2 align-items-end mb-4">
+                        @foreach($employeeFilters as $key => [$allLabel, $options])
+                            @continue(count($options) === 0)
+                            <div class="col-6 col-md-4 col-xl-2">
+                                <label class="form-label small fw-bold text-muted mb-1" for="filter-{{ $key }}">{{ $filterLabels[$key] }}</label>
+                                <select id="filter-{{ $key }}" data-filter="{{ $key }}" class="form-select rounded-3">
+                                    <option value="">{{ $allLabel }}</option>
+                                    @foreach($options as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                        <div class="col-12 d-flex align-items-center gap-3">
+                            <span class="text-muted small" id="employeeFilterCount" aria-live="polite"></span>
+                            <button type="button" class="btn btn-sm btn-light rounded-pill px-3" id="employeeFilterReset" hidden>Clear filters</button>
+                        </div>
                     </div>
 
                     <div class="table-responsive">
@@ -65,7 +98,12 @@
                                             $weeklyNote = $employee->user->schedules->where('notes', '!=', null)->where('notes', '!=', '')->first()->notes ?? '';
                                         }
                                     @endphp
-                                    <tr>
+                                    <tr data-role="{{ Str::lower(trim((string) $employee->user->role)) }}"
+                                        data-designation="{{ Str::lower(trim((string) $employee->user->candidate?->designation)) }}"
+                                        data-city="{{ Str::lower(trim((string) $employee->user->candidate?->city)) }}"
+                                        data-status="{{ $employee->status ? 'active' : 'inactive' }}"
+                                        data-profile="{{ $employee->user->profile_completion['percentage'] }}"
+                                        data-email="{{ $employee->is_email_sent ? 'sent' : 'not-sent' }}">
                                         <td>
                                             <div class="d-flex align-items-center">
                                                 <div class="rounded-circle bg-soft-primary text-primary p-2 me-3 d-flex align-items-center justify-content-center"
@@ -235,6 +273,49 @@
             </div>
         </div>
     </div>
+
+    {{-- Employee filters: work together with the table's own search and paging --}}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const table   = document.getElementById('custom-table');
+            const selects = [...document.querySelectorAll('#employeeFilters select')];
+            const count   = document.getElementById('employeeFilterCount');
+            const reset   = document.getElementById('employeeFilterReset');
+
+            $.fn.dataTable.ext.search.push(function (settings, data, index) {
+                if (settings.nTable !== table) {
+                    return true;
+                }
+                const row = settings.aoData[index].nTr.dataset;
+
+                return selects.every(function (select) {
+                    if (!select.value) {
+                        return true;
+                    }
+                    if (select.dataset.filter === 'profile') {
+                        const [min, max] = select.value.split('-').map(Number);
+                        const percent = Math.floor(Number(row.profile));
+                        return percent >= min && percent <= max;
+                    }
+                    return row[select.dataset.filter] === select.value;
+                });
+            });
+
+            // runs after every search, filter or page change
+            $(table).on('draw.dt', function () {
+                const info = $(table).DataTable().page.info();
+                count.textContent = 'Showing ' + info.recordsDisplay + ' of ' + info.recordsTotal + ' employees';
+                reset.hidden = !selects.some(select => select.value);
+            });
+
+            selects.forEach(select => select.addEventListener('change', () => $(table).DataTable().draw()));
+
+            reset.addEventListener('click', function () {
+                selects.forEach(select => { select.value = ''; });
+                $(table).DataTable().draw();
+            });
+        });
+    </script>
 
     <!-- Assign Sites Modal -->
     <div class="modal fade" id="assignSitesModal" tabindex="-1" aria-labelledby="assignSitesModalLabel" aria-hidden="true">
